@@ -9,13 +9,13 @@ import { Client, Design, Lead, Project, Quotation, serialize } from "../models";
 import { assertProjectAccess, audit, computeItems, nextNumber, notify, projectScopedFilter, round2 } from "../services/core";
 import { syncMilestones } from "../services/money";
 import { getSetting } from "../services/settings";
-import { zDate, zLineItem, zNum, zOptEnum, zOptOption, zRef, zRefs, zStr, zText } from "../validators";
+import { zDate, zLineItem, zNum, zOptEnum, zOption, zOptOption, zRef, zRefs, zStr, zText } from "../validators";
 import { advanceStageIf } from "./projects";
 
 /* --------------------------------- Designs ------------------------------- */
 const designBase = {
   project: z.string().regex(/^[a-f0-9]{24}$/i),
-  type: z.enum(values(DESIGN_TYPES)),
+  type: zOption,
   room: z.string().trim().max(50).optional(),
   title: zStr(200),
   tool: zOptOption,

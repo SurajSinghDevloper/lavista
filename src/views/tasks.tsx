@@ -12,6 +12,7 @@ import { invalidate, useList, useOne } from "@/hooks/use-api";
 import { api } from "@/lib/api-client";
 import { RECURRENCE, ROLES, TASK_CATEGORIES, TASK_PRIORITY, TASK_STATUS, labelOf } from "@/lib/constants";
 import { date, isOverdue, isToday, relative, toInputDate } from "@/lib/format";
+import { withCurrent } from "@/lib/options";
 
 const taskFields: Field[] = [
   { name: "title", label: "Task", required: true, span: 2 },
@@ -396,7 +397,7 @@ function Allotment({ onDone, project }: { onDone: () => void; project?: string }
             {!project && <EntitySelect className="md:col-span-3" value={r.project} onChange={(id) => set(i, { project: id })} config={REF.activeProject} placeholder="Site (optional)" />}
             <input type="date" className={cx("input", project ? "md:col-span-3" : "md:col-span-2")} value={r.dueDate} onChange={(e) => set(i, { dueDate: e.target.value })} />
             <select className={cx("input", project ? "md:col-span-3" : "md:col-span-1")} value={r.priority} onChange={(e) => set(i, { priority: e.target.value })}>
-              {TASK_PRIORITY.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
+              {withCurrent(TASK_PRIORITY, r.priority).map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
             </select>
           </div>
         ))}

@@ -15,6 +15,7 @@ import { api } from "@/lib/api-client";
 import { DELIVERY_LOCATIONS, MATERIAL_CATEGORIES, MR_STATUS, PAYMENT_STATUS, PO_STATUS, STOCK_TXN_TYPES, TRADES, UNITS, labelOf } from "@/lib/constants";
 import { date, dateTime, money, number, toInputDate, toInputDateTime } from "@/lib/format";
 import { expenseColumns, materialFields, vendorColumns, vendorFields } from "./config";
+import { withCurrent } from "@/lib/options";
 
 /* ---------------------------- Material requests -------------------------- */
 type MRItem = { id?: string; material?: any; description: string; category?: string; qty: number; unit: string; notes?: string; issuedQty?: number; orderedQty?: number };
@@ -90,7 +91,7 @@ function MRDrawer({ open, onClose, project, record, onSaved }: { open: boolean; 
             <label className="label">For work</label>
             <select className="input" value={trade} disabled={limited} onChange={(e) => setTrade(e.target.value)}>
               <option value="">—</option>
-              {TRADES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+              {withCurrent(TRADES, trade).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
             </select>
           </div>
           <div><label className="label">Required by</label><input type="date" className="input" value={requiredBy} onChange={(e) => setRequiredBy(e.target.value)} /></div>
@@ -106,7 +107,7 @@ function MRDrawer({ open, onClose, project, record, onSaved }: { open: boolean; 
               <EntitySelect className="sm:col-span-4" value={it.material ?? null} config={REF.material} placeholder="From catalog (optional)" disabled={limited} onChange={(id, row) => set(i, id && row ? { material: id, description: it.description || row.name, unit: row.unit, category: row.category } : { material: null })} />
               <input className="input sm:col-span-4" placeholder="Description" value={it.description} disabled={limited} onChange={(e) => set(i, { description: e.target.value })} />
               <input type="number" min={0} step="any" className="input sm:col-span-2" value={it.qty} disabled={limited} onChange={(e) => set(i, { qty: Number(e.target.value) })} />
-              <select className="input pl-1 pr-6 sm:col-span-1" value={it.unit} disabled={limited} onChange={(e) => set(i, { unit: e.target.value })}>{UNITS.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}</select>
+              <select className="input pl-1 pr-6 sm:col-span-1" value={it.unit} disabled={limited} onChange={(e) => set(i, { unit: e.target.value })}>{withCurrent(UNITS, it.unit).map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}</select>
               {limited ? <span className="sm:col-span-1" /> : <button className="text-stone-400 hover:text-red-600 sm:col-span-1" title="Remove item" onClick={() => setItems((l) => l.filter((_, k) => k !== i))}><Trash2 className="mx-auto size-4" /></button>}
               <input className="input py-1.5 text-xs sm:col-span-12" placeholder="Note for this item (brand, size, colour, where it's needed…)" value={it.notes ?? ""} onChange={(e) => set(i, { notes: e.target.value })} />
             </div>
@@ -421,7 +422,7 @@ function POEditor({ initial, onDone, onCancel }: { initial: any; onDone?: () => 
           </div>
           <div>
             <label className="label">Category (for GRN)</label>
-            <select className="input" value={po.category ?? ""} onChange={(e) => set({ category: e.target.value })}><option value="">—</option>{MATERIAL_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>
+            <select className="input" value={po.category ?? ""} onChange={(e) => set({ category: e.target.value })}><option value="">—</option>{withCurrent(MATERIAL_CATEGORIES, po.category).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>
           </div>
           <div><label className="label">PO date</label><input type="date" className="input" value={toInputDate(po.date)} onChange={(e) => set({ date: e.target.value })} /></div>
           <div><label className="label">Expected delivery</label><input type="date" className="input" value={toInputDate(po.expectedDate)} onChange={(e) => set({ expectedDate: e.target.value })} /></div>

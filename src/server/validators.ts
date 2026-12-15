@@ -67,6 +67,6 @@ export const zLineItem = z.preprocess(aliasId, z.object({
   unit: z.string().trim().max(20).default("nos"),
   qty: z.coerce.number().min(0).max(1e7).default(1),
   rate: z.coerce.number().min(0).max(1e10).default(0),
-  gstRate: z.coerce.number().min(0).max(28).default(0),
+  gstRate: z.coerce.number().min(0).max(100).default(0),
 }));
 export type LineItemInput = z.infer<typeof zLineItem>;

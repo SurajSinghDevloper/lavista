@@ -13,7 +13,28 @@ import { applyManagedOptions, MANAGED_KEYS, MANAGED_LISTS, slugify, type Managed
 import type { Resource } from "@/lib/permissions";
 
 /* ============================ Dropdown options ============================ */
-type ListState = { items: Option[]; removed?: Option[]; customized?: boolean };
+type ListState = { items: Option[]; removed?: Option[]; customized?: boolean; activeCount?: number };
+const OPTION_COLORS = ["gray", "red", "amber", "green", "blue", "sky", "indigo", "violet", "pink", "orange", "lime", "yellow"];
+
+/** On/off switch used for Active / Inactive. */
+function Switch({ on, onChange, disabled, title }: { on: boolean; onChange: (v: boolean) => void; disabled?: boolean; title?: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      title={title}
+      disabled={disabled}
+      onClick={() => onChange(!on)}
+      className={cx(
+        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition disabled:cursor-not-allowed disabled:opacity-60",
+        on ? "bg-emerald-500" : "bg-stone-300"
+      )}
+    >
+      <span className={cx("inline-block size-4 rounded-full bg-white shadow transition", on ? "translate-x-4.5" : "translate-x-0.5")} />
+    </button>
+  );
+}
 
 export function OptionsManagerPage() {
   const { can } = useAuth();
@@ -24,17 +45,18 @@ export function OptionsManagerPage() {
   const [key, setKey] = useState<ManagedListKey>("trades");
   const [items, setItems] = useState<Option[]>([]);
   const [newLabel, setNewLabel] = useState("");
+  const [show, setShow] = useState<"all" | "active" | "inactive">("all");
   const [saving, setSaving] = useState(false);
   const saved = data?.lists?.[key];
   const def = MANAGED_LISTS[key];
   const locked = new Set<string>(def.locked ?? []);
 
   useEffect(() => {
-    if (saved) setItems(saved.items.map((o) => ({ ...o })));
+    if (saved) setItems(saved.items.map((o) => ({ ...o, active: o.active !== false })));
     setNewLabel("");
   }, [saved, key]);
 
-  const dirty = useMemo(() => JSON.stringify(items) !== JSON.stringify(saved?.items ?? []), [items, saved]);
+  const dirty = useMemo(() => JSON.stringify(items) !== JSON.stringify((saved?.items ?? []).map((o) => ({ ...o, active: o.active !== false }))), [items, saved]);
   const groups = useMemo(() => {
     const g: Record<string, ManagedListKey[]> = {};
     for (const k of MANAGED_KEYS) (g[MANAGED_LISTS[k].group] ??= []).push(k);
@@ -44,21 +66,35 @@ export function OptionsManagerPage() {
   if (isLoading) return <Loading />;
   if (error && !data) return <LoadError error={error} onRetry={() => mutate()} />;
 
+  const activeNow = items.filter((o) => o.active !== false).length;
   const applied = (payload: OptionsPayload) => {
     applyManagedOptions(payload);
     swrMutate("/api/v1/settings/options", { data: payload }, { revalidate: false });
     mutate();
   };
+  const patch = (i: number, p: Partial<Option>) => setItems(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
 
   const add = () => {
-    const label = newLabel.trim();
-    if (!label) return;
-    if (items.some((o) => o.label.toLowerCase() === label.toLowerCase())) return toast.error(`"${label}" is already in the list.`);
-    const base = slugify(label);
-    let value = base;
-    for (let n = 2; items.some((o) => o.value === value); n++) value = `${base}_${n}`.slice(0, 60);
-    setItems([...items, { value, label }]);
+    const raw = newLabel.trim();
+    if (!raw) return;
+    let value: string;
+    let label: string;
+    if (def.numeric) {
+      const n = Number(raw.replace("%", "").trim());
+      if (!Number.isFinite(n) || n < 0 || n > 100) return toast.error("Enter a number between 0 and 100, e.g. 18");
+      value = String(n);
+      label = `${n}%`;
+      if (items.some((o) => o.value === value)) return toast.error(`${label} is already in the list.`);
+    } else {
+      label = raw;
+      if (items.some((o) => o.label.toLowerCase() === label.toLowerCase())) return toast.error(`"${label}" is already in the list.`);
+      const base = slugify(label);
+      value = base;
+      for (let n = 2; items.some((o) => o.value === value); n++) value = `${base}_${n}`.slice(0, 60);
+    }
+    setItems([...items, { value, label, active: true, ...(def.colored ? { color: "gray" } : {}) }]);
     setNewLabel("");
+    setShow("all");
   };
   const move = (i: number, d: -1 | 1) => {
     const j = i + d;
@@ -66,6 +102,16 @@ export function OptionsManagerPage() {
     const next = [...items];
     [next[i], next[j]] = [next[j], next[i]];
     setItems(next);
+  };
+  const toggle = (i: number, on: boolean) => {
+    if (!on && activeNow <= 1) return toast.error("Keep at least one option active – otherwise the dropdown would be empty.");
+    patch(i, { active: on });
+  };
+  const remove = async (i: number) => {
+    const o = items[i];
+    if (o.active !== false && activeNow <= 1) return toast.error("Keep at least one option active.");
+    if (!(await confirm({ title: `Delete "${o.label}"?`, message: "It disappears from this list for good. Records that already use it keep showing its name. If you may need it again, switch it off instead.", confirmText: "Delete", danger: true }))) return;
+    setItems(items.filter((_, j) => j !== i));
   };
   const save = async () => {
     if (items.some((o) => !o.label.trim())) return toast.error("Every option needs a name.");
@@ -81,7 +127,7 @@ export function OptionsManagerPage() {
     }
   };
   const reset = async () => {
-    if (!(await confirm({ title: `Reset "${def.title}"?`, message: "The list goes back to the options that came with the software. Records that use your own options keep showing their names.", confirmText: "Reset" }))) return;
+    if (!(await confirm({ title: `Reset "${def.title}"?`, message: "The list goes back to the options that came with the software, all active. Records that use your own options keep showing their names.", confirmText: "Reset" }))) return;
     try {
       applied(await api.del<OptionsPayload>(`/settings/options/${key}`));
       toast.success("Back to the default list");
@@ -92,38 +138,54 @@ export function OptionsManagerPage() {
   const pick = async (k: ManagedListKey) => {
     if (dirty && !(await confirm({ title: "Discard unsaved changes?", message: `You changed "${def.title}" but did not save.`, confirmText: "Discard", danger: true }))) return;
     setKey(k);
+    setShow("all");
   };
+  const visible = items.map((o, i) => ({ o, i })).filter(({ o }) => show === "all" || (show === "active") === (o.active !== false));
 
   return (
     <>
-      <PageHeader title="Dropdown options" subtitle="Manage the choices shown in forms – trades, units, lead sources, expense categories… Add your own, rename or delete the default ones." />
+      <PageHeader
+        title="Dropdown options"
+        subtitle="Manage the choices shown in forms – trades, units, GST rates, lead sources, expense categories… Add your own, switch any option Active / Inactive, rename, reorder or delete."
+      />
       <div className="grid gap-4 lg:grid-cols-[260px_1fr]">
         <Card padded={false} className="h-fit">
           <nav className="divide-y divide-line">
             {Object.entries(groups).map(([g, keys]) => (
               <div key={g} className="py-2">
                 <p className="px-4 pb-1 text-[11px] font-semibold uppercase tracking-wide text-stone-400">{g}</p>
-                {keys.map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    onClick={() => pick(k)}
-                    className={cx("flex w-full items-center justify-between px-4 py-1.5 text-left text-sm hover:bg-stone-50", k === key && "bg-brand-50 font-medium text-brand-800")}
-                  >
-                    <span>{MANAGED_LISTS[k].title}</span>
-                    <span className="flex items-center gap-1 text-xs text-muted">
-                      {data?.lists?.[k]?.customized && <span className="size-1.5 rounded-full bg-brand-500" title="Changed by you" />}
-                      {data?.lists?.[k]?.items.length}
-                    </span>
-                  </button>
-                ))}
+                {keys.map((k) => {
+                  const l = data?.lists?.[k];
+                  const total = l?.items.length ?? 0;
+                  const act = l?.activeCount ?? total;
+                  return (
+                    <button
+                      key={k}
+                      type="button"
+                      onClick={() => pick(k)}
+                      className={cx("flex w-full items-center justify-between px-4 py-1.5 text-left text-sm hover:bg-stone-50", k === key && "bg-brand-50 font-medium text-brand-800")}
+                    >
+                      <span>{MANAGED_LISTS[k].title}</span>
+                      <span className="flex items-center gap-1 text-xs text-muted" title={`${act} active of ${total}`}>
+                        {l?.customized && <span className="size-1.5 rounded-full bg-brand-500" title="Changed by you" />}
+                        {act < total ? `${act}/${total}` : total}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             ))}
           </nav>
         </Card>
 
         <Card
-          title={def.title}
+          title={
+            <span className="flex flex-wrap items-center gap-2">
+              {def.title}
+              <Badge color="green">{activeNow} active</Badge>
+              {items.length > activeNow && <Badge>{items.length - activeNow} inactive</Badge>}
+            </span>
+          }
           action={
             editable && (
               <div className="flex gap-2">
@@ -138,42 +200,72 @@ export function OptionsManagerPage() {
           }
         >
           {def.help && <p className="mb-3 text-sm text-muted">{def.help}</p>}
-          <ul className="divide-y divide-line rounded-lg border border-line">
-            {items.map((o, i) => (
-              <li key={o.value} className="flex items-center gap-2 px-2 py-1.5">
-                <span className="w-6 text-right text-xs tabular-nums text-stone-400">{i + 1}</span>
-                <input
-                  className="input py-1.5"
-                  value={o.label}
-                  disabled={!editable}
-                  maxLength={80}
-                  onChange={(e) => setItems(items.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
-                  aria-label="Option name"
-                />
-                <code className="hidden w-36 shrink-0 truncate text-[11px] text-stone-400 sm:block" title="Internal code – stays the same when you rename">
-                  {o.value}
-                </code>
-                {editable && (
-                  <span className="flex shrink-0 items-center">
-                    <button type="button" className="rounded p-1.5 text-stone-400 hover:bg-stone-100 disabled:opacity-30" disabled={i === 0} title="Move up" onClick={() => move(i, -1)}>
-                      <ArrowUp className="size-4" />
-                    </button>
-                    <button type="button" className="rounded p-1.5 text-stone-400 hover:bg-stone-100 disabled:opacity-30" disabled={i === items.length - 1} title="Move down" onClick={() => move(i, 1)}>
-                      <ArrowDown className="size-4" />
-                    </button>
-                    {locked.has(o.value) ? (
-                      <span className="p-1.5 text-stone-300" title="Used by the software – can be renamed but not deleted">
-                        <Lock className="size-4" />
-                      </span>
-                    ) : (
-                      <button type="button" className="rounded p-1.5 text-stone-400 hover:bg-red-50 hover:text-red-600" title="Delete" onClick={() => setItems(items.filter((_, j) => j !== i))}>
-                        <Trash2 className="size-4" />
-                      </button>
-                    )}
-                  </span>
-                )}
-              </li>
+          <div className="mb-2 flex items-center gap-1 text-xs">
+            {(["all", "active", "inactive"] as const).map((v) => (
+              <button key={v} type="button" onClick={() => setShow(v)} className={cx("rounded-full px-2.5 py-1 capitalize", show === v ? "bg-ink text-white" : "bg-stone-100 text-stone-600 hover:bg-stone-200")}>
+                {v === "all" ? `All (${items.length})` : v === "active" ? `Active (${activeNow})` : `Inactive (${items.length - activeNow})`}
+              </button>
             ))}
+          </div>
+          <ul className="divide-y divide-line rounded-lg border border-line">
+            {visible.length === 0 && <li className="px-3 py-4 text-center text-sm text-muted">Nothing here.</li>}
+            {visible.map(({ o, i }) => {
+              const on = o.active !== false;
+              const isLocked = locked.has(o.value);
+              return (
+                <li key={o.value} className={cx("flex items-center gap-2 px-2 py-1.5", !on && "bg-stone-50")}>
+                  <span className="w-6 text-right text-xs tabular-nums text-stone-400">{i + 1}</span>
+                  <input
+                    className={cx("input py-1.5", !on && "text-stone-400")}
+                    value={o.label}
+                    disabled={!editable}
+                    maxLength={80}
+                    onChange={(e) => patch(i, { label: e.target.value })}
+                    aria-label="Option name"
+                  />
+                  {def.colored && (
+                    <select className="input w-28 shrink-0 py-1.5" value={o.color ?? "gray"} disabled={!editable} onChange={(e) => patch(i, { color: e.target.value })} aria-label="Badge colour">
+                      {OPTION_COLORS.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  <code className="hidden w-28 shrink-0 truncate text-[11px] text-stone-400 md:block" title="Internal code – stays the same when you rename">
+                    {o.value}
+                  </code>
+                  <span className="flex w-24 shrink-0 items-center gap-2">
+                    <Switch
+                      on={on}
+                      disabled={!editable || isLocked}
+                      title={isLocked ? "Used by the software – always active" : on ? "Active – shown in dropdowns. Click to switch off." : "Inactive – hidden from dropdowns. Click to switch on."}
+                      onChange={(v) => toggle(i, v)}
+                    />
+                    <span className={cx("text-xs", on ? "text-emerald-700" : "text-stone-400")}>{on ? "Active" : "Inactive"}</span>
+                  </span>
+                  {editable && (
+                    <span className="flex shrink-0 items-center">
+                      <button type="button" className="rounded p-1.5 text-stone-400 hover:bg-stone-100 disabled:opacity-30" disabled={i === 0} title="Move up" onClick={() => move(i, -1)}>
+                        <ArrowUp className="size-4" />
+                      </button>
+                      <button type="button" className="rounded p-1.5 text-stone-400 hover:bg-stone-100 disabled:opacity-30" disabled={i === items.length - 1} title="Move down" onClick={() => move(i, 1)}>
+                        <ArrowDown className="size-4" />
+                      </button>
+                      {isLocked ? (
+                        <span className="p-1.5 text-stone-300" title="Used by the software – can be renamed but not deleted or switched off">
+                          <Lock className="size-4" />
+                        </span>
+                      ) : (
+                        <button type="button" className="rounded p-1.5 text-stone-400 hover:bg-red-50 hover:text-red-600" title="Delete" onClick={() => remove(i)}>
+                          <Trash2 className="size-4" />
+                        </button>
+                      )}
+                    </span>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           {editable && (
             <form
@@ -183,14 +275,21 @@ export function OptionsManagerPage() {
                 add();
               }}
             >
-              <input className="input" placeholder={`Add a new option to "${def.title}"…`} value={newLabel} maxLength={80} onChange={(e) => setNewLabel(e.target.value)} />
+              <input
+                className="input"
+                inputMode={def.numeric ? "decimal" : undefined}
+                placeholder={def.numeric ? "Add a rate, e.g. 3 (for 3%)" : `Add a new option to "${def.title}"…`}
+                value={newLabel}
+                maxLength={80}
+                onChange={(e) => setNewLabel(e.target.value)}
+              />
               <Button type="submit" variant="secondary" icon={<Plus className="size-4" />} disabled={!newLabel.trim()}>
                 Add
               </Button>
             </form>
           )}
           <p className="mt-3 text-xs text-muted">
-            Deleting an option only removes it from the dropdowns – records that already use it keep showing its name. Renaming changes the name everywhere. <Lock className="inline size-3" /> = used by the software, can be renamed but not deleted.
+            <strong>Inactive</strong> options are hidden from the dropdowns but old records keep showing them, and you can switch them back on any time. <strong>Delete</strong> removes an option from this list for good (old records still keep its name). Renaming changes the name everywhere. <Lock className="inline size-3" /> = used by the software: can be renamed, but not deleted or switched off. New options are active straight away. Click <strong>Save</strong> after making changes.
             {dirty && <span className="ml-1 font-medium text-amber-700">You have unsaved changes.</span>}
           </p>
         </Card>

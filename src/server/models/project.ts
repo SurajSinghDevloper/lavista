@@ -1,7 +1,6 @@
 import {
   CHECKLIST_STATUS,
   DESIGN_STATUS,
-  DESIGN_TYPES,
   MILESTONE_STATUS,
   PROJECT_STAGES,
   PROJECT_STATUS,
@@ -73,7 +72,7 @@ export const Project = defineModel("Project", ProjectSchema);
 /* ----------------------- Design (2D / 3D / renders) ---------------------- */
 const DesignSchema = makeSchema({
   project: { type: ObjectId, ref: "Project", required: true, index: true },
-  type: { type: String, enum: values(DESIGN_TYPES), required: true, index: true },
+  type: { type: String, required: true, index: true },
   room: { type: String, default: "full_home" },
   title: { type: String, required: true, trim: true },
   version: { type: Number, default: 1 },

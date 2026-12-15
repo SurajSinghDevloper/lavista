@@ -62,7 +62,7 @@ const materialBase = {
   brand: zText(100),
   specification: zText(1000),
   hsn: zText(20),
-  gstRate: z.coerce.number().min(0).max(28).optional(),
+  gstRate: z.coerce.number().min(0).max(100).optional(),
   defaultRate: zMoney,
   minStock: zNum,
   preferredVendor: zRef,

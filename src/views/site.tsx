@@ -13,6 +13,7 @@ import { api } from "@/lib/api-client";
 import { CHECKLIST_STATUS, TRADES, WORK_ORDER_STATUS, labelOf } from "@/lib/constants";
 import { date, dateTime, relative, toInputDate } from "@/lib/format";
 import { contractorColumns, contractorFields, workOrderColumns, workOrderFields } from "./config";
+import { withCurrent } from "@/lib/options";
 
 /* ------------------------------ Daily reports ---------------------------- */
 const drFields: Field[] = [
@@ -90,7 +91,7 @@ function DailyReportDrawer({ open, onClose, record, project, onSaved }: { open: 
             {manpower.map((m, i) => (
               <div key={i} className="grid grid-cols-12 gap-2">
                 <select className="input col-span-4" value={m.trade} onChange={(e) => setManpower((l) => l.map((x, k) => (k === i ? { ...x, trade: e.target.value } : x)))}>
-                  {TRADES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+                  {withCurrent(TRADES, m.trade).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                 </select>
                 <EntitySelect className="col-span-5" value={m.contractor} onChange={(id) => setManpower((l) => l.map((x, k) => (k === i ? { ...x, contractor: id } : x)))} config={REF.contractor} placeholder="Contractor" />
                 <input type="number" min={0} className="input col-span-2" value={m.count} onChange={(e) => setManpower((l) => l.map((x, k) => (k === i ? { ...x, count: Number(e.target.value) } : x)))} />
@@ -207,7 +208,7 @@ function ChecklistHeaderModal({ c, onClose, onSaved }: { c: any; onClose: () => 
           <label className="label">Trade</label>
           <select className="input" value={trade} onChange={(e) => setTrade(e.target.value)}>
             <option value="">General</option>
-            {TRADES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            {withCurrent(TRADES, trade).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </div>
         <div><label className="label">Responsible person</label><EntitySelect value={assignedTo} onChange={setAssignedTo} config={REF.user} /></div>
@@ -383,7 +384,7 @@ function TemplateEditor({ open, onClose, record, onSaved }: { open: boolean; onC
           <label className="label">Trade</label>
           <select className="input" value={trade} onChange={(e) => setTrade(e.target.value)}>
             <option value="">General</option>
-            {TRADES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+            {withCurrent(TRADES, trade).map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </div>
         <div><label className="label">Items (one per line)</label><textarea className="input font-mono text-xs" rows={10} value={text} onChange={(e) => setText(e.target.value)} /></div>

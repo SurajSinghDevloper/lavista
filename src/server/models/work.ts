@@ -1,4 +1,4 @@
-import { ATTENDANCE_STATUS, RECURRENCE, TASK_PRIORITY, TASK_STATUS, values } from "@/lib/constants";
+import { ATTENDANCE_STATUS, RECURRENCE, TASK_STATUS, values } from "@/lib/constants";
 import { Schema } from "mongoose";
 import { defineModel, LocationSchema, makeSchema, ObjectId } from "./_base";
 
@@ -35,7 +35,7 @@ const TaskSchema = makeSchema({
   assignedBy: { type: ObjectId, ref: "User", index: true },
   startDate: Date,
   dueDate: { type: Date, index: true },
-  priority: { type: String, enum: values(TASK_PRIORITY), default: "medium" },
+  priority: { type: String, default: "medium" },
   status: { type: String, enum: values(TASK_STATUS), default: "todo", index: true },
   checklist: { type: [TaskChecklistSchema], default: [] },
   comments: { type: [TaskCommentSchema], default: [] },

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Types } from "mongoose";
 import { z } from "zod";
-import { DEFAULT_PAYMENT_SCHEDULE, FOLLOWUP_STATUS, LEAD_PRIORITY, LEAD_STATUS, SITE_VISIT_STATUS, values } from "@/lib/constants";
+import { DEFAULT_PAYMENT_SCHEDULE, FOLLOWUP_STATUS, LEAD_STATUS, SITE_VISIT_STATUS, values } from "@/lib/constants";
 import { can } from "@/lib/permissions";
 import { crud } from "../crud";
 import { api, assertId, badRequest, conflict, notFound, parseBody, type Ctx } from "../http";
@@ -33,7 +33,7 @@ const leadBase = {
   sourceDetails: zText(300),
   referredBy: zText(120),
   status: zOptEnum(values(LEAD_STATUS)),
-  priority: zOptEnum(values(LEAD_PRIORITY)),
+  priority: zOptOption,
   assignedTo: zRef,
   nextFollowUpAt: zDate,
   lostReason: zText(500),

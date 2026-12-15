@@ -1,7 +1,7 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { KeyRound, LogOut, MapPin, Monitor, MoreHorizontal, Pencil, Plus, Save, ShieldCheck, Smartphone, Trash2, UserX } from "lucide-react";
+import { KeyRound, ListChecks, LogOut, MapPin, Monitor, MoreHorizontal, Pencil, Plus, Save, ShieldCheck, Smartphone, Trash2, UserX } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/components/auth";
 import { DataTable, ResourcePage } from "@/components/data-table";
@@ -10,9 +10,10 @@ import { FormDrawer } from "@/components/form";
 import { Avatar, Badge, Button, Card, Empty, IconButton, KV, LoadError, Loading, Menu, MenuItem, Modal, PageHeader, StatusBadge, Tabs, useConfirm, useToast } from "@/components/ui";
 import { invalidate, useList, useOne } from "@/hooks/use-api";
 import { api, fileUrl } from "@/lib/api-client";
-import { ATTENDANCE_STATUS, DEPARTMENTS, ROLES, labelOf } from "@/lib/constants";
+import { ATTENDANCE_STATUS, DEPARTMENTS, GST_RATES, labelOf, ROLES } from "@/lib/constants";
 import { date, dateTime, mapsLink, relative, time, toInputDate } from "@/lib/format";
 import { userFields } from "./config";
+import { withCurrent } from "@/lib/options";
 
 /* ---------------------------------- Team --------------------------------- */
 export function TeamPage() {
@@ -346,7 +347,20 @@ export function SettingsPage() {
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   return (
     <div className="space-y-5">
-      <PageHeader title="Settings" subtitle="Company profile, document terms, payment schedule & integrations" />
+      <PageHeader
+        title="Settings"
+        subtitle="Company profile, document terms, payment schedule & integrations"
+        actions={
+          <>
+            <Button variant="secondary" icon={<ListChecks className="size-4" />} href="/settings/options">
+              Dropdown options
+            </Button>
+            <Button variant="secondary" icon={<ShieldCheck className="size-4" />} href="/team/roles">
+              Roles & permissions
+            </Button>
+          </>
+        }
+      />
       <Tabs value={tab} onChange={setTab} tabs={[{ value: "company", label: "Company" }, { value: "documents", label: "Quotation / bill / PO" }, { value: "schedule", label: "Payment schedule" }, { value: "integrations", label: "Website & Meta leads" }]} />
       {tab === "company" && (
         <Card title="Company profile (printed on quotations, bills and POs)">
@@ -403,7 +417,7 @@ export function SettingsPage() {
           ))}
           <Card title="Default GST on quotations">
             <select className="input w-40" value={terms.defaultGstRate ?? 18} disabled={!editable} onChange={(e) => setTerms((t: any) => ({ ...t, defaultGstRate: Number(e.target.value) }))}>
-              {[0, 5, 12, 18, 28].map((g) => <option key={g} value={g}>{g}%</option>)}
+              {withCurrent(GST_RATES, String(terms.defaultGstRate ?? 18)).map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
             </select>
             {editable && <Button className="mt-3" size="sm" onClick={() => put("defaultGstRate", terms.defaultGstRate ?? 18)}>Save</Button>}
           </Card>

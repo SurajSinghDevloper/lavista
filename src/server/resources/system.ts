@@ -211,7 +211,7 @@ const settingSchemas: Record<string, z.ZodType> = {
     logo: z.string().regex(/^[a-f0-9]{24}$/i).nullable().optional(),
     bank: z.object({ accountName: z.string().max(100), accountNo: z.string().max(30), ifsc: z.string().max(15), bankName: z.string().max(100), upi: z.string().max(100) }).partial().optional(),
   }),
-  defaultGstRate: z.coerce.number().min(0).max(28),
+  defaultGstRate: z.coerce.number().min(0).max(100),
   paymentSchedule: z
     .array(z.object({ name: z.string().min(1).max(150), percent: z.coerce.number().min(0).max(100) }))
     .max(20)
@@ -236,7 +236,14 @@ export const getOptions = api({}, async () => optionsPayload());
 
 const optionItems = z.object({
   items: z
-    .array(z.object({ value: z.string().trim().max(60), label: z.string().trim().min(1, "Every option needs a name").max(80), color: z.string().max(20).optional() }))
+    .array(
+      z.object({
+        value: z.string().trim().max(60),
+        label: z.string().trim().min(1, "Every option needs a name").max(80),
+        color: z.string().max(20).optional(),
+        active: z.boolean().optional(),
+      })
+    )
     .min(1, "Keep at least one option in the list.")
     .max(300),
 });

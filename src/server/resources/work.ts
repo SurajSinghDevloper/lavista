@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Types } from "mongoose";
 import { z } from "zod";
-import { ATTENDANCE_STATUS, RECURRENCE, TASK_PRIORITY, TASK_STATUS, values } from "@/lib/constants";
+import { ATTENDANCE_STATUS, RECURRENCE, TASK_STATUS, values } from "@/lib/constants";
 import { can } from "@/lib/permissions";
 import { crud } from "../crud";
 import { api, assertId, badRequest, conflict, forbidden, notFound, parseBody, type Ctx } from "../http";
@@ -26,7 +26,7 @@ const taskBase = {
   contractor: zRef,
   startDate: zDate,
   dueDate: zDate,
-  priority: zOptEnum(values(TASK_PRIORITY)),
+  priority: zOptOption,
   status: zOptEnum(values(TASK_STATUS)),
   checklist: z.array(checklistItem).max(100).optional(),
   files: zRefs,

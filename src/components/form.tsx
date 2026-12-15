@@ -5,6 +5,7 @@ import { Check, ChevronDown, Plus, Search, Trash2, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiClientError, qs } from "@/lib/api-client";
 import type { Option } from "@/lib/constants";
+import { withCurrent } from "@/lib/options";
 import { toInputDate, toInputDateTime } from "@/lib/format";
 import { Button, cx, Drawer, Modal, useToast } from "./ui";
 
@@ -222,7 +223,7 @@ export function MultiSelect({ options, value, onChange }: { options: readonly Op
   const set = new Set(value ?? []);
   return (
     <div className="flex flex-wrap gap-1.5">
-      {options.map((o) => {
+      {withCurrent(options, value ?? []).map((o) => {
         const on = set.has(o.value);
         return (
           <button
@@ -253,7 +254,7 @@ export function RowsInput({ field, value, onChange, disabled }: { field: Field; 
       return (
         <select className="input min-w-32 py-1.5" value={v ?? ""} disabled={disabled} onChange={(e) => set(i, { [c.name]: e.target.value })} aria-label={c.label}>
           <option value="">{c.placeholder ?? "Select…"}</option>
-          {c.options?.map((o) => (
+          {withCurrent(c.options ?? [], v).map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>
@@ -337,7 +338,7 @@ export function FieldInput({ field, value, onChange, values }: { field: Field; v
       return (
         <select {...common} className="input" value={value ?? ""} onChange={(e) => onChange(e.target.value)}>
           <option value="">{field.placeholder ?? "Select…"}</option>
-          {field.options?.map((o) => (
+          {withCurrent(field.options ?? [], value).map((o) => (
             <option key={o.value} value={o.value}>
               {o.label}
             </option>

@@ -1,4 +1,4 @@
-import { FOLLOWUP_STATUS, LEAD_PRIORITY, LEAD_STATUS, SITE_VISIT_STATUS, values } from "@/lib/constants";
+import { FOLLOWUP_STATUS, LEAD_STATUS, SITE_VISIT_STATUS, values } from "@/lib/constants";
 import { Schema } from "mongoose";
 import { defineModel, LocationSchema, makeSchema, ObjectId } from "./_base";
 
@@ -23,7 +23,7 @@ const LeadSchema = makeSchema({
   referredBy: String,
   externalId: { type: String, index: true }, // e.g. Meta leadgen_id
   status: { type: String, enum: values(LEAD_STATUS), default: "new", index: true },
-  priority: { type: String, enum: values(LEAD_PRIORITY), default: "warm" },
+  priority: { type: String, default: "warm" },
   assignedTo: { type: ObjectId, ref: "User", index: true },
   nextFollowUpAt: { type: Date, index: true },
   lastContactedAt: Date,

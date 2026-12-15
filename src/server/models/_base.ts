@@ -39,7 +39,7 @@ export const LineItemSchema = new Schema(
     unit: { type: String, default: "nos" },
     qty: { type: Number, default: 1, min: 0 },
     rate: { type: Number, default: 0, min: 0 },
-    gstRate: { type: Number, default: 0, min: 0, max: 28 },
+    gstRate: { type: Number, default: 0, min: 0, max: 100 },
     amount: { type: Number, default: 0 },
     receivedQty: { type: Number, default: 0 }, // purchase orders only
   },

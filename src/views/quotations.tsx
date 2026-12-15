@@ -12,8 +12,9 @@ import { EntitySelect } from "@/components/form";
 import { Badge, Button, Card, Empty, LoadError, Loading, Modal, PageHeader, StatusBadge, cx, useConfirm, useToast } from "@/components/ui";
 import { invalidate, useList, useOne } from "@/hooks/use-api";
 import { api } from "@/lib/api-client";
-import { QUOTE_STATUS, QUOTE_TYPES, labelOf } from "@/lib/constants";
+import { GST_RATES, labelOf, QUOTE_STATUS, QUOTE_TYPES } from "@/lib/constants";
 import { date, money, toInputDate, waLink } from "@/lib/format";
+import { withCurrent } from "@/lib/options";
 
 export const quoteColumns = [
   { key: "quoteNo", label: "Quotation", render: (r: any) => <span><span className="font-medium">{r.title}</span><span className="block text-xs text-muted">{r.quoteNo} · v{r.version} · {labelOf(QUOTE_TYPES, r.type)}</span></span> },
@@ -383,7 +384,7 @@ function Editor({ initial }: { initial: Q }) {
               <div>
                 <label className="label">GST %</label>
                 <select className="input" value={q.taxRate} disabled={readOnly} onChange={(e) => set({ taxRate: Number(e.target.value) })}>
-                  {[0, 5, 12, 18, 28].map((g) => <option key={g} value={g}>{g}%</option>)}
+                  {withCurrent(GST_RATES, String(q.taxRate ?? 0)).map((g) => <option key={g.value} value={g.value}>{g.label}</option>)}
                 </select>
               </div>
               <Totals

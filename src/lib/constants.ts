@@ -4,7 +4,8 @@
  * copied/shared with the mobile app.
  */
 
-export type Option<T extends string = string> = { value: T; label: string; color?: string };
+/** `active: false` = switched off in Settings → Dropdown options (hidden from dropdowns, kept for old records). */
+export type Option<T extends string = string> = { value: T; label: string; color?: string; active?: boolean };
 
 function opts<const T extends readonly { value: string; label: string; color?: string }[]>(o: T) {
   return o;
@@ -453,7 +454,15 @@ export const FILE_CATEGORIES = opts([
   { value: "other", label: "Other" },
 ] as const);
 
-export const GST_RATES = [0, 5, 12, 18, 28] as const;
+/** GST slabs offered on quotation / bill / PO lines (managed in Settings → Dropdown options). */
+export const GST_RATES = opts([
+  { value: "0", label: "0%" },
+  { value: "5", label: "5%" },
+  { value: "12", label: "12%" },
+  { value: "18", label: "18%" },
+  { value: "28", label: "28%" },
+  { value: "40", label: "40%" },
+] as const);
 
 /** Default client payment schedule (editable per project / in settings). */
 export const DEFAULT_PAYMENT_SCHEDULE = [

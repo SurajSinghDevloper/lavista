@@ -26,10 +26,11 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { invalidate, useList, useOne } from "@/hooks/use-api";
 import { api, fileUrl } from "@/lib/api-client";
-import { FILE_CATEGORIES, PROJECT_STAGES, RATE_TYPES, ROLES, TRADES, UNITS, labelOf } from "@/lib/constants";
+import { FILE_CATEGORIES, GST_RATES, labelOf, PROJECT_STAGES, RATE_TYPES, ROLES, TRADES, UNITS } from "@/lib/constants";
 import { date, dateTime, fileSize, money, relative } from "@/lib/format";
 import { EntitySelect, type RefConfig } from "./form";
 import { Avatar, Button, cx, Empty, IconButton, Modal, useConfirm, useToast } from "./ui";
+import { withCurrent } from "@/lib/options";
 
 /* ---------------------------- Reference configs -------------------------- */
 export const REF: Record<string, RefConfig> = {
@@ -228,7 +229,7 @@ export function LineItemsEditor({
                   <td className="px-1 py-1">
                     <select className="input py-1.5 pl-2 pr-7" value={it.category ?? ""} disabled={readOnly} onChange={(e) => set(i, { category: e.target.value })}>
                       <option value="">—</option>
-                      {TRADES.map((t) => (
+                      {withCurrent(TRADES, it.category).map((t) => (
                         <option key={t.value} value={t.value}>
                           {t.label}
                         </option>
@@ -254,7 +255,7 @@ export function LineItemsEditor({
                 </td>
                 <td className="px-1 py-1">
                   <select className="input py-1.5 pl-2 pr-7" value={it.unit} disabled={readOnly} onChange={(e) => set(i, { unit: e.target.value })}>
-                    {UNITS.map((u) => (
+                    {withCurrent(UNITS, it.unit).map((u) => (
                       <option key={u.value} value={u.value}>
                         {u.label}
                       </option>
@@ -270,9 +271,9 @@ export function LineItemsEditor({
                 {showGst && (
                   <td className="px-1 py-1">
                     <select className="input py-1.5 pl-1 pr-6 text-right" value={it.gstRate ?? 0} disabled={readOnly} onChange={(e) => set(i, { gstRate: Number(e.target.value) })}>
-                      {[0, 5, 12, 18, 28].map((g) => (
-                        <option key={g} value={g}>
-                          {g}
+                      {withCurrent(GST_RATES, String(it.gstRate ?? 0)).map((g) => (
+                        <option key={g.value} value={g.value}>
+                          {g.value}
                         </option>
                       ))}
                     </select>
@@ -443,7 +444,7 @@ export function Attachments({ files, onChange, meta, readOnly }: { files: (FileR
           <div>
             <label className="label">Category</label>
             <select className="input" value={category} onChange={(e) => setCategory(e.target.value)}>
-              {FILE_CATEGORIES.map((c) => (
+              {withCurrent(FILE_CATEGORIES, category).map((c) => (
                 <option key={c.value} value={c.value}>{c.label}</option>
               ))}
             </select>
@@ -900,7 +901,7 @@ export function FileLibrary({ project, entityType, entityId, defaultCategory = "
           <div>
             <label className="label">Category</label>
             <select className="input" value={editCat} onChange={(e) => setEditCat(e.target.value)}>
-              {FILE_CATEGORIES.map((c) => (
+              {withCurrent(FILE_CATEGORIES, editCat).map((c) => (
                 <option key={c.value} value={c.value}>{c.label}</option>
               ))}
             </select>
