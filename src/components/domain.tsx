@@ -10,6 +10,7 @@ import {
   FileIcon,
   FileSpreadsheet,
   FileText,
+  GripVertical,
   ImageIcon,
   Paperclip,
   Pencil,
@@ -53,6 +54,12 @@ export const REF: Record<string, RefConfig> = {
     params: { isActive: true },
   },
   material: { endpoint: "/materials", label: (r) => r.name, sub: (r) => `${r.code ?? ""} · stock ${r.stockQty} ${r.unit}`, params: { isActive: true } },
+  boqItem: {
+    endpoint: "/boq-items",
+    label: (r) => r.name,
+    sub: (r) => [r.section, labelOf(TRADES, r.category), r.unit ? labelOf(UNITS, r.unit) : "", r.rate ? money(r.rate) : ""].filter(Boolean).join(" · "),
+    params: { isActive: true },
+  },
   quotation: { endpoint: "/quotations", label: (r) => `${r.quoteNo} v${r.version} – ${r.title}` },
   purchaseOrder: { endpoint: "/purchase-orders", label: (r) => `${r.poNo} – ${r.vendor?.name ?? ""}`, sub: (r) => money(r.total) },
   workOrder: { endpoint: "/work-orders", label: (r) => `${r.woNo} – ${r.contractor?.name ?? ""}`, sub: (r) => r.project?.name ?? "" },
@@ -119,6 +126,7 @@ export type LineItem = {
   section?: string;
   category?: string;
   material?: any;
+  boqItem?: any;
   description: string;
   specification?: string;
   hsn?: string;
@@ -137,6 +145,7 @@ export function LineItemsEditor({
   showSection,
   showCategory,
   showMaterial,
+  showBoq,
   showGst = true,
   readOnly,
   defaultGst = 18,
@@ -146,11 +155,20 @@ export function LineItemsEditor({
   showSection?: boolean;
   showCategory?: boolean;
   showMaterial?: boolean;
+  showBoq?: boolean;
   showGst?: boolean;
   readOnly?: boolean;
   defaultGst?: number;
 }) {
   const set = (i: number, patch: Partial<LineItem>) => onChange(items.map((it, k) => (k === i ? { ...it, ...patch } : it)));
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const move = (from: number, to: number) => {
+    if (from === to) return;
+    const next = [...items];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    onChange(next);
+  };
   const total = items.reduce((s, i) => s + (Number(i.qty) || 0) * (Number(i.rate) || 0), 0);
   const sections = useMemo(() => [...new Set(items.map((i) => i.section).filter(Boolean))] as string[], [items]);
   if (readOnly) {
@@ -204,22 +222,46 @@ export function LineItemsEditor({
         <table className="w-full min-w-[820px] text-sm">
           <thead className="bg-stone-50 text-left text-[11px] font-semibold uppercase tracking-wide text-stone-500">
             <tr>
-              <th className="w-8 px-2 py-2">#</th>
+              <th className="w-12 px-2 py-2">#</th>
               {showSection && <th className="w-32 px-2 py-2">Area / Room</th>}
               {showCategory && <th className="w-32 px-2 py-2">Work</th>}
               <th className="px-2 py-2">Description</th>
               <th className="w-24 px-2 py-2">Unit</th>
               <th className="w-20 px-2 py-2 text-right">Qty</th>
               <th className="w-28 px-2 py-2 text-right">Rate</th>
-              {showGst && <th className="w-16 px-2 py-2 text-right">GST%</th>}
+              {showGst && <th className="w-20 px-2 py-2">GST %</th>}
               <th className="w-28 px-2 py-2 text-right">Amount</th>
               {!readOnly && <th className="w-8" />}
             </tr>
           </thead>
           <tbody>
             {items.map((it, i) => (
-              <tr key={it.id ?? it._id ?? i} className="border-t border-line align-top">
-                <td className="px-2 py-2 text-xs text-stone-400">{i + 1}</td>
+              <tr
+                key={it.id ?? it._id ?? i}
+                className={cx("border-t border-line align-top", dragIndex === i && "opacity-50")}
+                onDragOver={readOnly ? undefined : (e) => e.preventDefault()}
+                onDrop={readOnly ? undefined : () => (dragIndex !== null && move(dragIndex, i), setDragIndex(null))}
+              >
+                <td className="px-2 py-2 text-xs text-stone-400">
+                  {readOnly ? (
+                    i + 1
+                  ) : (
+                    <span className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        draggable
+                        onDragStart={() => setDragIndex(i)}
+                        onDragEnd={() => setDragIndex(null)}
+                        className="cursor-grab text-stone-300 hover:text-stone-500 active:cursor-grabbing"
+                        title="Drag to reorder"
+                        aria-label="Drag to reorder"
+                      >
+                        <GripVertical className="size-3.5" />
+                      </button>
+                      {i + 1}
+                    </span>
+                  )}
+                </td>
                 {showSection && (
                   <td className="px-1 py-1">
                     <input list="sections" className="input px-2 py-1.5" value={it.section ?? ""} disabled={readOnly} onChange={(e) => set(i, { section: e.target.value })} />
@@ -248,7 +290,31 @@ export function LineItemsEditor({
                       }
                     />
                   )}
-                  <textarea rows={1} className="input min-h-9 px-2 py-1.5" placeholder="Item description" value={it.description} disabled={readOnly} onChange={(e) => set(i, { description: e.target.value })} />
+                  {showBoq && !readOnly && (
+                    <EntitySelect
+                      value={it.boqItem ?? null}
+                      config={REF.boqItem}
+                      placeholder="Pick item from BOQ library (optional)"
+                      onChange={(id, row) =>
+                        set(
+                          i,
+                          id && row
+                            ? {
+                                boqItem: id,
+                                section: row.section || it.section,
+                                category: row.category || it.category,
+                                description: row.description || row.name,
+                                unit: row.unit || it.unit,
+                                rate: it.rate || row.rate || 0,
+                                gstRate: row.gstRate ?? it.gstRate,
+                                hsn: row.hsn ?? it.hsn,
+                              }
+                            : { boqItem: null }
+                        )
+                      }
+                    />
+                  )}
+                  <textarea rows={2} className="input min-h-16 px-2 py-1.5" placeholder="Item description" value={it.description} disabled={readOnly} onChange={(e) => set(i, { description: e.target.value })} />
                   {(it.specification || !readOnly) && (
                     <input className="input px-2 py-1 text-xs" placeholder="Specification / brand / finish (optional)" value={it.specification ?? ""} disabled={readOnly} onChange={(e) => set(i, { specification: e.target.value })} />
                   )}
@@ -270,10 +336,10 @@ export function LineItemsEditor({
                 </td>
                 {showGst && (
                   <td className="px-1 py-1">
-                    <select className="input py-1.5 pl-1 pr-6 text-right" value={it.gstRate ?? 0} disabled={readOnly} onChange={(e) => set(i, { gstRate: Number(e.target.value) })}>
+                    <select className="input py-1.5 pl-2 pr-7" value={it.gstRate ?? 0} disabled={readOnly} onChange={(e) => set(i, { gstRate: Number(e.target.value) })}>
                       {withCurrent(GST_RATES, String(it.gstRate ?? 0)).map((g) => (
                         <option key={g.value} value={g.value}>
-                          {g.value}
+                          {g.label}
                         </option>
                       ))}
                     </select>

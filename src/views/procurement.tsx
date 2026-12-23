@@ -358,13 +358,15 @@ function POEditor({ initial, onDone, onCancel }: { initial: any; onDone?: () => 
   const set = (p: any) => setPo((x: any) => ({ ...x, ...p }));
   // once goods are received the lines, vendor and site are history – only the header details stay editable
   const itemsLocked = ["received", "partially_received", "cancelled"].includes(po.status);
+  const kacha = po.billingType === "kacha"; // cash bill – no GST
   const subtotal = po.items.reduce((s: number, i: LineItem) => s + i.qty * i.rate, 0);
-  const tax = po.items.reduce((s: number, i: LineItem) => s + (i.qty * i.rate * (i.gstRate ?? 0)) / 100, 0);
+  const tax = kacha ? 0 : po.items.reduce((s: number, i: LineItem) => s + (i.qty * i.rate * (i.gstRate ?? 0)) / 100, 0);
   const save = async (status: "draft" | "ordered") => {
     setSaving(true);
     try {
       const header = {
         category: po.category || undefined,
+        billingType: po.billingType || "pakka",
         date: po.date || null,
         expectedDate: po.expectedDate || null,
         freight: po.freight || 0,
@@ -424,15 +426,23 @@ function POEditor({ initial, onDone, onCancel }: { initial: any; onDone?: () => 
             <label className="label">Category (for GRN)</label>
             <select className="input" value={po.category ?? ""} onChange={(e) => set({ category: e.target.value })}><option value="">—</option>{withCurrent(MATERIAL_CATEGORIES, po.category).map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}</select>
           </div>
+          <div>
+            <label className="label">Billing type</label>
+            <select className="input" value={po.billingType || "pakka"} disabled={itemsLocked} onChange={(e) => set({ billingType: e.target.value })}>
+              <option value="pakka">Pakka — GST bill</option>
+              <option value="kacha">Kacha — cash, no GST</option>
+            </select>
+            {kacha && <p className="mt-1 text-xs text-muted">GST is removed on a kacha (cash) order.</p>}
+          </div>
           <div><label className="label">PO date</label><input type="date" className="input" value={toInputDate(po.date)} onChange={(e) => set({ date: e.target.value })} /></div>
           <div><label className="label">Expected delivery</label><input type="date" className="input" value={toInputDate(po.expectedDate)} onChange={(e) => set({ expectedDate: e.target.value })} /></div>
         </div>
       </Card>
       <Card title="Items">
-        <LineItemsEditor items={po.items} onChange={(items) => set({ items })} showMaterial readOnly={itemsLocked} />
+        <LineItemsEditor items={po.items} onChange={(items) => set({ items })} showMaterial showGst={!kacha} readOnly={itemsLocked} />
         <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
           <div className="w-40"><label className="label">Freight / cartage</label><input type="number" className="input" value={po.freight ?? 0} onChange={(e) => set({ freight: Number(e.target.value) })} /></div>
-          <Totals rows={[{ label: "Subtotal", value: subtotal }, { label: "GST", value: tax }, { label: "Freight", value: po.freight, hidden: !po.freight }, { label: "Total", value: subtotal + tax + (po.freight || 0), strong: true }]} />
+          <Totals rows={[{ label: "Subtotal", value: subtotal }, { label: "GST", value: tax, hidden: kacha }, { label: "Freight", value: po.freight, hidden: !po.freight }, { label: "Total", value: subtotal + tax + (po.freight || 0), strong: true }]} />
         </div>
       </Card>
       <div className="grid gap-5 md:grid-cols-2">
@@ -454,7 +464,7 @@ export function NewPurchaseOrder() {
         .filter((i: any) => i.qty - (i.issuedQty ?? 0) - (i.orderedQty ?? 0) > 0)
         .map((i: any) => ({ material: i.material, description: i.description, unit: i.unit, qty: i.qty - (i.issuedQty ?? 0) - (i.orderedQty ?? 0), rate: i.material?.defaultRate ?? 0, gstRate: 18 }))
     : [emptyItem()];
-  return <POEditor initial={{ project: mr?.project ?? project ?? null, materialRequest: mrId, deliverTo: mr?.project || project ? "site" : "factory", items, date: toInputDate(new Date()), freight: 0 }} />;
+  return <POEditor initial={{ project: mr?.project ?? project ?? null, materialRequest: mrId, deliverTo: mr?.project || project ? "site" : "factory", items, date: toInputDate(new Date()), freight: 0, billingType: "pakka" }} />;
 }
 
 function ReceiveModal({ po, open, onClose, onDone }: { po: any; open: boolean; onClose: () => void; onDone: () => void }) {
@@ -556,7 +566,7 @@ export function PurchaseOrderDetail({ params }: { params: Promise<{ id: string }
       <PageHeader
         back={<Link href="/procurement/orders" className="mb-2 inline-flex items-center gap-1 text-xs text-muted hover:text-ink"><ArrowLeft className="size-3.5" /> Purchase orders</Link>}
         title={po.poNo}
-        subtitle={<span className="flex flex-wrap items-center gap-2"><StatusBadge options={PO_STATUS} value={po.status} /><StatusBadge options={PAYMENT_STATUS} value={po.paymentStatus} /> {po.vendor?.name}</span>}
+        subtitle={<span className="flex flex-wrap items-center gap-2"><StatusBadge options={PO_STATUS} value={po.status} /><StatusBadge options={PAYMENT_STATUS} value={po.paymentStatus} />{po.billingType === "kacha" && <Badge color="amber">Kacha · no GST</Badge>} {po.vendor?.name}</span>}
         actions={
           <>
             <Button variant="secondary" icon={<Printer className="size-4" />} onClick={() => window.open(`/print/po/${id}`, "_blank")}>Print</Button>
@@ -575,6 +585,7 @@ export function PurchaseOrderDetail({ params }: { params: Promise<{ id: string }
             <KV label="Vendor" className="col-span-2">{po.vendor?.name}<span className="block text-xs text-muted">{po.vendor?.phone}</span></KV>
             <KV label="For" className="col-span-2">{po.project ? <ProjectLink project={po.project} /> : "Factory stock (independent)"}</KV>
             <KV label="Deliver to">{labelOf(DELIVERY_LOCATIONS, po.deliverTo)}</KV>
+            <KV label="Billing">{po.billingType === "kacha" ? "Kacha (cash, no GST)" : "Pakka (GST bill)"}</KV>
             <KV label="Category">{labelOf(MATERIAL_CATEGORIES, po.category)}</KV>
             <KV label="Date">{date(po.date)}</KV>
             <KV label="Expected">{date(po.expectedDate)}</KV>
@@ -595,7 +606,7 @@ export function PurchaseOrderDetail({ params }: { params: Promise<{ id: string }
               { key: "amount", label: "Amount", render: (i) => money(i.amount), align: "right" },
             ]}
           />
-          <div className="border-t border-line p-4"><Totals rows={[{ label: "Subtotal", value: po.subtotal }, { label: "GST", value: po.taxAmount }, { label: "Freight", value: po.freight, hidden: !po.freight }, { label: "Total", value: po.total, strong: true }]} /></div>
+          <div className="border-t border-line p-4"><Totals rows={[{ label: "Subtotal", value: po.subtotal }, { label: "GST", value: po.taxAmount, hidden: !po.taxAmount }, { label: "Freight", value: po.freight, hidden: !po.freight }, { label: "Total", value: po.total, strong: true }]} /></div>
         </Card>
       </div>
       <div className="grid gap-5 lg:grid-cols-2">

@@ -377,7 +377,7 @@ function TemplateEditor({ open, onClose, record, onSaved }: { open: boolean; onC
     }
   };
   return (
-    <Modal open={open} onClose={onClose} title={record ? "Edit template" : "New checklist template"} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={saving} onClick={save}>Save</Button></>}>
+    <Modal open={open} onClose={onClose} size="lg" title={record ? "Edit template" : "New checklist template"} footer={<><Button variant="secondary" onClick={onClose}>Cancel</Button><Button loading={saving} onClick={save}>Save</Button></>}>
       <div className="space-y-3">
         <div><label className="label">Name</label><input className="input" value={name} onChange={(e) => setName(e.target.value)} /></div>
         <div>
@@ -463,7 +463,7 @@ export function ChecklistsView({ project }: { project?: string }) {
           ))}
         </div>
       )}
-      <Modal open={apply} onClose={() => setApply(false)} title="Add checklist to site" footer={<><Button variant="secondary" onClick={() => setApply(false)}>Cancel</Button><Button loading={applying} onClick={doApply}>Add</Button></>}>
+      <Modal open={apply} onClose={() => setApply(false)} size="lg" title="Add checklist to site" footer={<><Button variant="secondary" onClick={() => setApply(false)}>Cancel</Button><Button loading={applying} onClick={doApply}>Add</Button></>}>
         <div className="space-y-3">
           <div>
             <label className="label">Template</label>

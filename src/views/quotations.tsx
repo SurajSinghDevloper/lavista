@@ -1,18 +1,18 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { ArrowLeft, CheckCircle2, Copy, FilePlus2, MessageCircle, MessageSquareWarning, Plus, Printer, Save, Send, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Copy, FilePlus2, Lock, LockOpen, MessageCircle, MessageSquareWarning, Plus, Printer, Save, Send, XCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { use, useMemo, useState } from "react";
 import { useAuth } from "@/components/auth";
 import { ResourcePage } from "@/components/data-table";
 import { LineItemsEditor, ProjectLink, REF, Totals, emptyItem, type LineItem } from "@/components/domain";
-import { EntitySelect } from "@/components/form";
+import { EntitySelect, type Field } from "@/components/form";
 import { Badge, Button, Card, Empty, LoadError, Loading, Modal, PageHeader, StatusBadge, cx, useConfirm, useToast } from "@/components/ui";
 import { invalidate, useList, useOne } from "@/hooks/use-api";
 import { api } from "@/lib/api-client";
-import { GST_RATES, labelOf, QUOTE_STATUS, QUOTE_TYPES } from "@/lib/constants";
+import { GST_RATES, labelOf, QUOTE_STATUS, QUOTE_TYPES, TRADES, UNITS } from "@/lib/constants";
 import { date, money, toInputDate, waLink } from "@/lib/format";
 import { withCurrent } from "@/lib/options";
 
@@ -90,6 +90,7 @@ type Q = {
   quoteNo?: string;
   root?: string;
   isFinal?: boolean;
+  unlocked?: boolean;
   clientFeedback?: string;
   total?: number;
   approvedBy?: any;
@@ -141,8 +142,9 @@ function Editor({ initial }: { initial: Q }) {
   const [revise, setRevise] = useState(false);
   const [busy, setBusy] = useState(false); // status change / new version in progress
   const [reviseText, setReviseText] = useState("");
-  // approved / superseded versions are frozen (the server says the same); a rejected one can still be corrected
-  const locked = ["approved", "superseded"].includes(q.status ?? "");
+  // approved / superseded versions are frozen (the server says the same); a rejected one can still be corrected.
+  // An admin/manager can "unlock" a frozen version to customise it (e.g. the client finalised an older one).
+  const locked = ["approved", "superseded"].includes(q.status ?? "") && !q.unlocked;
   const readOnly = locked || !can("quotations:write");
   const t = useMemo(() => totals(q), [q]);
   const set = (patch: Partial<Q>) => (setQ((x) => ({ ...x, ...patch })), setDirty(true));
@@ -157,7 +159,7 @@ function Editor({ initial }: { initial: Q }) {
     customerAddress: q.customerAddress,
     date: q.date || null,
     validUntil: q.validUntil || null,
-    items: q.items.map(({ receivedQty: _r, ...i }) => (void _r, { ...i, material: i.material?.id ?? i.material ?? null })),
+    items: q.items.map(({ receivedQty: _r, ...i }) => (void _r, { ...i, material: i.material?.id ?? i.material ?? null, boqItem: i.boqItem?.id ?? i.boqItem ?? null })),
     discountType: q.discountType,
     discountValue: q.discountValue,
     taxRate: q.taxRate,
@@ -214,6 +216,21 @@ function Editor({ initial }: { initial: Q }) {
       invalidate("/quotations");
       toast.success(`Version ${r.version} created`);
       router.push(`/quotations/${r.id}`);
+    } catch (e) {
+      toast.error(e);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const unlock = async (unlocked: boolean) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const r: any = await api.post(`/quotations/${q.id}/unlock`, { unlocked });
+      setQ((x) => ({ ...x, ...r }));
+      invalidate("/quotations");
+      toast.success(unlocked ? "Unlocked for editing" : "Locked again");
     } catch (e) {
       toast.error(e);
     } finally {
@@ -289,11 +306,27 @@ function Editor({ initial }: { initial: Q }) {
       )}
       {q.clientFeedback && <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">Client feedback: {q.clientFeedback}</div>}
       {locked && (
-        <div className="rounded-lg border border-line bg-stone-50 px-4 py-2.5 text-sm text-stone-600">
-          This version is {labelOf(QUOTE_STATUS, q.status).toLowerCase()} and locked. Use <strong>Revise</strong> to create a new version.
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-line bg-stone-50 px-4 py-2.5 text-sm text-stone-600">
+          <span>This version is {labelOf(QUOTE_STATUS, q.status).toLowerCase()} and locked. Use <strong>Revise</strong> to create a new version.</span>
           {q.status === "approved" && q.project && can("invoices:write") && (
-            <Button size="xs" variant="brand" className="ml-3" icon={<FilePlus2 className="size-3.5" />} href={`/accounts/invoices/new?project=${q.project.id ?? q.project}&quotation=${q.id}`}>
+            <Button size="xs" variant="brand" icon={<FilePlus2 className="size-3.5" />} href={`/accounts/invoices/new?project=${q.project.id ?? q.project}&quotation=${q.id}`}>
               Create bill from this
+            </Button>
+          )}
+          {can("quotations:approve") && (
+            <Button size="xs" variant="secondary" icon={<LockOpen className="size-3.5" />} loading={busy} onClick={() => unlock(true)}>
+              Unlock to edit
+            </Button>
+          )}
+        </div>
+      )}
+      {!locked && q.unlocked && ["approved", "superseded"].includes(q.status ?? "") && can("quotations:write") && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+          <LockOpen className="size-4 shrink-0" />
+          <span>This {labelOf(QUOTE_STATUS, q.status).toLowerCase()} version is <strong>unlocked</strong> for editing. Make your changes and save.</span>
+          {can("quotations:approve") && (
+            <Button size="xs" variant="secondary" icon={<Lock className="size-3.5" />} loading={busy} onClick={() => unlock(false)}>
+              Lock again
             </Button>
           )}
         </div>
@@ -352,7 +385,7 @@ function Editor({ initial }: { initial: Q }) {
           </Card>
 
           <Card title={`Items (${q.items.length}) · ${sections.length} area${sections.length === 1 ? "" : "s"}`}>
-            <LineItemsEditor items={q.items} onChange={(items) => set({ items })} showSection showCategory showGst={false} readOnly={readOnly} />
+            <LineItemsEditor items={q.items} onChange={(items) => set({ items })} showSection showCategory showBoq showGst={false} readOnly={readOnly} />
           </Card>
 
           <div className="grid gap-5 md:grid-cols-2">
@@ -452,4 +485,46 @@ export function QuotationDetail({ params }: { params: Promise<{ id: string }> })
   if (isLoading) return <Loading />;
   if (!data) return error ? <LoadError error={error} onRetry={() => mutate()} /> : <Empty title="Quotation not found" />;
   return <Editor key={data.id + data.updatedAt} initial={{ ...data, date: toInputDate(data.date), validUntil: toInputDate(data.validUntil) }} />;
+}
+
+/* ----------------------------- BOQ item library -------------------------- */
+const boqItemFields: Field[] = [
+  { name: "name", label: "Item name", required: true, placeholder: "e.g. Base unit with drawers", span: 2 },
+  { name: "category", label: "Work / trade", type: "select", options: TRADES },
+  { name: "section", label: "Default area / room", placeholder: "e.g. Kitchen" },
+  { name: "unit", label: "Unit", type: "select", options: UNITS },
+  { name: "rate", label: "Default rate", type: "money" },
+  { name: "gstRate", label: "GST %", type: "number", min: 0, max: 100 },
+  { name: "hsn", label: "HSN code" },
+  { name: "description", label: "Description (copied to the quotation line)", type: "textarea", rows: 3 },
+  { name: "isActive", label: "Active", type: "checkbox", placeholder: "Active (shown in the quotation item picker)" },
+  { name: "notes", label: "Internal notes", type: "textarea", rows: 2 },
+];
+
+const boqColumns = [
+  { key: "name", label: "Item", render: (r: any) => <span><span className="font-medium">{r.name}</span>{r.description && <span className="block text-xs text-muted line-clamp-1">{r.description}</span>}</span> },
+  { key: "section", label: "Area / Room" },
+  { key: "category", label: "Work", render: (r: any) => labelOf(TRADES, r.category) },
+  { key: "unit", label: "Unit", render: (r: any) => labelOf(UNITS, r.unit) },
+  { key: "rate", label: "Rate", render: (r: any) => money(r.rate, true), align: "right" as const },
+  { key: "isActive", label: "", render: (r: any) => (r.isActive === false ? <Badge color="red">Inactive</Badge> : null) },
+];
+
+/** Reusable item catalog that feeds the quotation line-item picker. Gated on the quotations permission. */
+export function BoqLibraryPage() {
+  return (
+    <ResourcePage
+      title="BOQ item library"
+      subtitle="Reusable work items — pick one on a quotation line to auto-fill the area/room, description, unit and rate"
+      endpoint="/boq-items"
+      resource="quotations"
+      entityName="BOQ item"
+      columns={boqColumns}
+      fields={boqItemFields}
+      defaults={{ isActive: true, unit: "nos" }}
+      filters={[{ name: "category", label: "Work", options: TRADES }]}
+      createLabel="Add item"
+      searchPlaceholder="Item name, area, HSN…"
+    />
+  );
 }

@@ -160,6 +160,7 @@ const PurchaseOrderSchema = makeSchema({
   materialRequest: { type: ObjectId, ref: "MaterialRequest" },
   deliverTo: { type: String, enum: values(DELIVERY_LOCATIONS), default: "site" },
   category: { type: String },
+  billingType: { type: String, enum: ["pakka", "kacha"], default: "pakka" }, // kacha = no GST (cash bill)
   date: { type: Date, default: Date.now },
   expectedDate: Date,
   items: { type: [LineItemSchema], default: [] },

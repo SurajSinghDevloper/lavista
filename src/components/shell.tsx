@@ -3,10 +3,12 @@
 import {
   BarChart3,
   Bell,
+  BookOpen,
   Boxes,
   Briefcase,
   Building2,
   CalendarCheck,
+  ChevronLeft,
   ClipboardCheck,
   ClipboardList,
   FileSpreadsheet,
@@ -62,6 +64,7 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { href: "/projects", label: "Sites", icon: Building2, perm: "projects:read" },
       { href: "/designs", label: "Designs & Renders", icon: Palette, perm: "designs:read" },
       { href: "/quotations", label: "Quotations", icon: FileSpreadsheet, perm: "quotations:read" },
+      { href: "/boq", label: "BOQ Library", icon: BookOpen, perm: "quotations:read" },
     ],
   },
   {
@@ -380,6 +383,18 @@ function UserMenu() {
   );
 }
 
+/** Back arrow shown on every page except the dashboard. Uses usePathname, so it must stay inside <Suspense>. */
+function HeaderBack() {
+  const pathname = usePathname();
+  const router = useRouter();
+  if (pathname === "/dashboard") return null;
+  return (
+    <IconButton label="Go back" onClick={() => router.back()} className="hidden sm:inline-flex">
+      <ChevronLeft className="size-5" />
+    </IconButton>
+  );
+}
+
 export function AppShell({ children }: { children: ReactNode }) {
   const [menu, setMenu] = useState(false);
   const { user, loading } = useAuth();
@@ -391,6 +406,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <IconButton label="Menu" className="lg:hidden" onClick={() => setMenu(true)}>
             <MenuIcon className="size-5" />
           </IconButton>
+          <Suspense fallback={null}>
+            <HeaderBack />
+          </Suspense>
           <div className="flex-1">
             <GlobalSearch />
           </div>

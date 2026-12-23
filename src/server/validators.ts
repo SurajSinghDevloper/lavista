@@ -61,6 +61,7 @@ export const zLineItem = z.preprocess(aliasId, z.object({
   section: zText(100),
   category: zText(50),
   material: zRef,
+  boqItem: zRef,
   description: zStr(500),
   specification: zText(1000),
   hsn: zText(20),

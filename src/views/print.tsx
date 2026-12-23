@@ -117,7 +117,7 @@ export function QuotationPrint({ params }: { params: Promise<{ id: string }> }) 
         <>
           <Letterhead title="Quotation" number={`${q.quoteNo} (v${q.version})`} dateValue={q.date} right={q.validUntil && <p className="text-xs text-stone-500">Valid till {date(q.validUntil)}</p>} />
           <div className="mt-6 grid grid-cols-2 gap-6">
-            <Party title="Prepared for" name={q.client?.name ?? q.customerName} lines={[q.client?.phone ?? q.customerPhone, q.client?.address ?? q.customerAddress, q.client?.gstin && `GSTIN ${q.client.gstin}`]} />
+            <Party title="Prepared for" name={q.customerName || q.client?.name} lines={[q.customerPhone || q.client?.phone, q.customerAddress || q.client?.address, q.client?.gstin && `GSTIN ${q.client.gstin}`]} />
             <Party title="Project" name={q.title} lines={[q.project?.name, q.project?.siteAddress]} />
           </div>
           <ItemsTable items={q.items} />

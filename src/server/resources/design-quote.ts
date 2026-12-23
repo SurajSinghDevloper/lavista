@@ -111,7 +111,7 @@ const quoteBase = {
   items: z.array(zLineItem).max(1000).default([]),
   discountType: z.enum(["percent", "amount"]).optional(),
   discountValue: zNum,
-  taxRate: z.coerce.number().min(0).max(28).optional(),
+  taxRate: z.coerce.number().min(0).max(100).optional(),
   terms: zText(10000),
   notes: zText(5000),
   clientFeedback: zText(5000),
@@ -150,6 +150,7 @@ export const quotations = crud({
     { path: "lead", select: "name phone address leadNo" },
     { path: "createdBy", select: "name" },
     { path: "approvedBy", select: "name" },
+    { path: "items.boqItem", select: "name section category unit rate gstRate" },
   ],
   listSelect: "-items",
   ownerField: "createdBy",
@@ -179,8 +180,8 @@ export const quotations = crud({
     return { ...data, ...quoteTotals(data) };
   },
   beforeUpdate: (data, existing) => {
-    if (["approved", "superseded"].includes(existing.status)) {
-      throw badRequest("Approved/superseded quotations are locked. Create a revision instead.");
+    if (["approved", "superseded"].includes(existing.status) && !existing.unlocked) {
+      throw badRequest("Approved/superseded quotations are locked. Create a revision instead, or ask an admin to unlock this version.");
     }
     delete data.status;
     const merged = { ...existing.toObject(), ...data };
@@ -215,6 +216,19 @@ export const reviseQuotation = api({ perm: "quotations:write" }, async ({ req, p
   await Quotation.updateMany({ root: q.root, _id: { $ne: next._id }, status: { $in: ["draft", "sent", "changes_requested"] } }, { $set: { status: "superseded" } });
   await audit(user, "revise", "Quotation", next._id, `${q.quoteNo} revised to v${next.version}`, { project: q.project, ip });
   return serialize(next.toJSON());
+});
+
+/** Admin/manager override to edit an approved or superseded version (e.g. the client finalised an older one). */
+export const unlockQuotation = api({ perm: "quotations:approve" }, async ({ req, params, user, ip }) => {
+  const id = assertId(params.id);
+  const { unlocked } = await parseBody(req, z.object({ unlocked: z.boolean() }));
+  const q = await Quotation.findById(id);
+  if (!q) throw notFound("Quotation not found");
+  if (q.project) await assertProjectAccess(user, q.project);
+  q.unlocked = unlocked;
+  await q.save();
+  await audit(user, "unlock", "Quotation", q._id, `${q.quoteNo} v${q.version} ${unlocked ? "unlocked for editing" : "re-locked"}`, { project: q.project, ip });
+  return serialize(q.toJSON());
 });
 
 /**
@@ -279,5 +293,9 @@ export const quotationStatus = api({ perm: "quotations:write" }, async ({ req, p
     }
   }
   await audit(user, "status", "Quotation", q._id, `${q.quoteNo} v${q.version} → ${labelOf(QUOTE_STATUS, status)}`, { project: q.project, ip });
+  // let the person who made the quote know the client's response / approval
+  if (["approved", "changes_requested", "rejected"].includes(status)) {
+    await notify([q.createdBy], { title: `${q.quoteNo} ${labelOf(QUOTE_STATUS, status).toLowerCase()}`, message: q.title, link: `/quotations/${q._id}`, type: "quotation" }, user.id);
+  }
   return serialize(q.toJSON());
 });

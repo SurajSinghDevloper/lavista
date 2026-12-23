@@ -33,6 +33,7 @@ export const LineItemSchema = new Schema(
     section: { type: String, trim: true }, // room / area e.g. "Kitchen"
     category: { type: String, trim: true }, // trade e.g. carpentry
     material: { type: ObjectId, ref: "Material" },
+    boqItem: { type: ObjectId, ref: "BoqItem" }, // quotation lines: source BOQ library item
     description: { type: String, required: true, trim: true },
     specification: { type: String, trim: true },
     hsn: { type: String, trim: true },

@@ -118,6 +118,7 @@ const QuotationSchema = makeSchema({
   total: { type: Number, default: 0 },
   status: { type: String, enum: values(QUOTE_STATUS), default: "draft", index: true },
   isFinal: { type: Boolean, default: false },
+  unlocked: { type: Boolean, default: false }, // admin override: edit an approved/superseded version
   terms: String,
   notes: String,
   clientFeedback: String,

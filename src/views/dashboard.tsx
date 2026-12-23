@@ -1,13 +1,16 @@
 "use client";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { AlertTriangle, Building2, CheckCircle2, ClipboardList, IndianRupee, MapPin, MessageCircle, PhoneCall, TrendingUp, Users } from "lucide-react";
+import { AlertTriangle, Building2, CheckCircle2, ClipboardCheck, ClipboardList, IndianRupee, MapPin, MessageCircle, PhoneCall, Plus, Receipt, TrendingUp, Users, Wallet } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { useAuth } from "@/components/auth";
-import { Card, Empty, LoadError, Loading, PageHeader, Progress, StatCard, StatusBadge, cx } from "@/components/ui";
-import { useOne } from "@/hooks/use-api";
+import { FormDrawer } from "@/components/form";
+import { Button, Card, Empty, LoadError, Loading, PageHeader, Progress, StatCard, StatusBadge, cx } from "@/components/ui";
+import { invalidate, useList, useOne } from "@/hooks/use-api";
 import { FOLLOWUP_TYPES, LEAD_STATUS, PROJECT_STAGES, TASK_PRIORITY, labelOf } from "@/lib/constants";
-import { date, dateTime, isOverdue, isToday, money, moneyShort, relative, telLink, waLink } from "@/lib/format";
+import { date, dateTime, isOverdue, isToday, money, moneyShort, relative, telLink, toInputDate, waLink } from "@/lib/format";
+import { expenseFields, paymentFields } from "./config";
 
 function CashflowChart({ data }: { data: { month: string; received: number; spent: number }[] }) {
   const max = Math.max(1, ...data.flatMap((d) => [d.received, d.spent]));
@@ -50,6 +53,88 @@ function Pipeline({ counts }: { counts: Record<string, number> }) {
   );
 }
 
+/** One-tap shortcuts to record a client payment or a site expense without hunting for the page. */
+function QuickActions() {
+  const { can } = useAuth();
+  const [open, setOpen] = useState<null | "payment" | "expense">(null);
+  if (!can("payments:write") && !can("expenses:write") && !can("tasks:write")) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-xl border border-line bg-white p-3 shadow-xs">
+      <span className="mr-1 text-xs font-semibold uppercase tracking-wide text-stone-500">Quick actions</span>
+      {can("payments:write") && (
+        <Button size="sm" variant="secondary" icon={<Receipt className="size-4" />} onClick={() => setOpen("payment")}>
+          Record payment
+        </Button>
+      )}
+      {can("expenses:write") && (
+        <Button size="sm" variant="secondary" icon={<Wallet className="size-4" />} onClick={() => setOpen("expense")}>
+          Record expense
+        </Button>
+      )}
+      {can("tasks:write") && (
+        <Button size="sm" variant="secondary" icon={<Plus className="size-4" />} href="/tasks">
+          New task
+        </Button>
+      )}
+      <FormDrawer
+        open={open === "payment"}
+        onClose={() => setOpen(null)}
+        modal
+        title="Record payment received"
+        fields={paymentFields}
+        endpoint="/payments"
+        defaults={{ date: toInputDate(new Date()), type: "milestone", mode: "upi" }}
+        submitLabel="Record payment"
+        onSaved={() => invalidate("/dashboard", "/accounts", "/payments")}
+      />
+      <FormDrawer
+        open={open === "expense"}
+        onClose={() => setOpen(null)}
+        modal
+        title="Record expense / payment made"
+        fields={expenseFields}
+        endpoint="/expenses"
+        defaults={{ date: toInputDate(new Date()), category: "site_misc", mode: "cash" }}
+        submitLabel="Record expense"
+        onSaved={() => invalidate("/dashboard", "/accounts", "/expenses")}
+      />
+    </div>
+  );
+}
+
+/** Open QC checklists summary — mirrors the "My tasks" card so QC stays visible day to day. */
+function QcChecklistsCard() {
+  const { can } = useAuth();
+  const { rows } = useList<any>(can("checklists:read") ? "/checklists" : null, { isTemplate: false, status: "open", limit: 5, sort: "-updatedAt" });
+  if (!can("checklists:read")) return null;
+  return (
+    <Card title="QC checklists" action={<Link href="/checklists" className="text-xs text-brand-700 hover:underline">All</Link>} padded={false}>
+      {rows.length === 0 ? (
+        <Empty title="No open checklists" icon={<ClipboardCheck className="size-5" />} />
+      ) : (
+        <ul className="divide-y divide-line">
+          {rows.map((c) => {
+            const items = c.items ?? [];
+            const done = items.filter((i: any) => i.checked).length;
+            return (
+              <li key={c.id}>
+                <Link href="/checklists" className="block px-4 py-2.5 hover:bg-stone-50">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="truncate text-sm font-medium">{c.name}</p>
+                    <span className="shrink-0 text-xs tabular-nums text-muted">{done}/{items.length}</span>
+                  </div>
+                  {c.project?.name && <p className="truncate text-xs text-muted">{c.project.name}</p>}
+                  <Progress className="mt-1.5" value={items.length ? (done / items.length) * 100 : 0} />
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
 export default function Dashboard() {
   const { user } = useAuth();
   const { data, isLoading, error, mutate } = useOne<any>("/dashboard", { refreshInterval: 120_000 });
@@ -71,6 +156,8 @@ export default function Dashboard() {
         {m && <StatCard label="Client receivables" value={moneyShort(m.receivables)} hint={`Vendor payables ${moneyShort(m.vendorPayables)}`} tone="warn" icon={<IndianRupee className="size-5" />} href="/accounts" />}
         {team && !m && <StatCard label="Team open tasks" value={team.open} hint={`${team.overdue} overdue`} icon={<Users className="size-5" />} href="/tasks?view=team" />}
       </div>
+
+      <QuickActions />
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
@@ -219,6 +306,8 @@ export default function Dashboard() {
               </ul>
             )}
           </Card>
+
+          <QcChecklistsCard />
 
           {sales && (
             <Card title="Sales pipeline">

@@ -414,6 +414,7 @@ const poBase = {
   materialRequest: zRef,
   deliverTo: zOptEnum(values(DELIVERY_LOCATIONS)),
   category: zOptOption,
+  billingType: zOptEnum(["pakka", "kacha"]),
   date: zDate,
   expectedDate: zDate,
   items: z.array(zLineItem).min(1).max(500),
@@ -426,7 +427,9 @@ const poBase = {
 export function poTotals(data: any) {
   const items = computeItems(data.items ?? []);
   const subtotal = round2(items.reduce((s, i) => s + i.amount, 0));
-  const taxAmount = round2(items.reduce((s, i: any) => s + (i.amount * (Number(i.gstRate) || 0)) / 100, 0));
+  // kacha (cash) bills carry no GST
+  const kacha = data.billingType === "kacha";
+  const taxAmount = kacha ? 0 : round2(items.reduce((s, i: any) => s + (i.amount * (Number(i.gstRate) || 0)) / 100, 0));
   return { items, subtotal, taxAmount, total: round2(subtotal + taxAmount + (Number(data.freight) || 0)) };
 }
 
@@ -492,7 +495,7 @@ export const purchaseOrders = crud({
     }
     if (data.items) data.items = keepReceivedQty(data.items, existing.items);
     const merged = { ...existing.toObject(), ...data };
-    return data.items || data.freight !== undefined ? { ...data, ...poTotals(merged) } : data;
+    return data.items || data.freight !== undefined || data.billingType !== undefined ? { ...data, ...poTotals(merged) } : data;
   },
   afterUpdate: async (doc, before) => {
     // freight / item changes move the total – keep "paid / partly paid" right

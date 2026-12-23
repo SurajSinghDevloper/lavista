@@ -301,6 +301,7 @@ function Board({ params, onOpen }: { params: any; onOpen: (id: string) => void }
       toast.error(e);
     }
   };
+  const prioBar: Record<string, string> = { low: "border-l-stone-300", medium: "border-l-blue-400", high: "border-l-amber-400", urgent: "border-l-red-500" };
   return (
     <div className="flex gap-3 overflow-x-auto pb-3">
       {cols.map((c) => {
@@ -313,7 +314,7 @@ function Board({ params, onOpen }: { params: any; onOpen: (id: string) => void }
             </div>
             <div className="flex min-h-24 flex-col gap-2">
               {items.map((t) => (
-                <button key={t.id} draggable onDragStart={() => setDrag(t.id)} onDragEnd={() => setDrag(null)} onClick={() => onOpen(t.id)} className="rounded-lg border border-line bg-white p-3 text-left shadow-xs hover:border-brand-300">
+                <button key={t.id} draggable onDragStart={() => setDrag(t.id)} onDragEnd={() => setDrag(null)} onClick={() => onOpen(t.id)} className={cx("rounded-lg border border-l-4 border-line bg-white p-3 text-left shadow-xs transition hover:border-brand-300 hover:shadow-sm", prioBar[t.priority] ?? "border-l-stone-200")}>
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-sm font-medium">{t.title}</p>
                     <StatusBadge options={TASK_PRIORITY} value={t.priority} />
@@ -420,6 +421,7 @@ export function TasksView({ project, embedded }: { project?: string; embedded?: 
   const [page, setPage] = useState(1);
   const [filters, setFilters] = useState<Record<string, any>>({ status: "todo,in_progress,review,blocked" });
   const [due, setDue] = useState("");
+  const [range, setRange] = useState({ from: "", to: "" });
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
 
@@ -438,7 +440,9 @@ export function TasksView({ project, embedded }: { project?: string; embedded?: 
         ? { to: toInputDate(new Date(today.getTime() - 86400000)) }
         : due === "week"
           ? { from: toInputDate(today), to: toInputDate(new Date(today.getTime() + 6 * 86400000)) }
-          : {};
+          : due === "range"
+            ? { ...(range.from ? { from: range.from } : {}), ...(range.to ? { to: range.to } : {}) }
+            : {};
   const scope = view === "mine" ? { assignedTo: user?.id } : view === "assigned" ? { assignedBy: user?.id } : {};
   const params = { q, page, project, ...scope, ...filters, ...dueParams };
   const listing = ["mine", "assigned", "team"].includes(view);
@@ -480,7 +484,15 @@ export function TasksView({ project, embedded }: { project?: string; embedded?: 
               <option value="today">Due today</option>
               <option value="overdue">Overdue</option>
               <option value="week">Next 7 days</option>
+              <option value="range">Custom date range…</option>
             </select>
+            {due === "range" && (
+              <span className="flex items-center gap-1.5 rounded-lg border border-line bg-stone-50 px-2 py-1">
+                <input type="date" className="input h-8 w-auto py-1" value={range.from} max={range.to || undefined} onChange={(e) => (setRange((r) => ({ ...r, from: e.target.value })), setPage(1))} aria-label="From date" />
+                <span className="text-xs text-muted">to</span>
+                <input type="date" className="input h-8 w-auto py-1" value={range.to} min={range.from || undefined} onChange={(e) => (setRange((r) => ({ ...r, to: e.target.value })), setPage(1))} aria-label="To date" />
+              </span>
+            )}
             <FilterBar
               filters={[
                 { name: "priority", label: "Priority", options: TASK_PRIORITY },
