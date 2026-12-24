@@ -43,9 +43,9 @@ pipeline {
         JWT_ACCESS_SECRET      = 'YeVqRSczNdrRFtY0xdASfOVUNEGgWxx2XpfhKVk7Q3KM5kaQTlN80FziD8GfMhxu'
         ACCESS_TOKEN_TTL_MIN   = '15'
         REFRESH_TOKEN_TTL_DAYS = '30'
-        // URL people open in the browser. When a domain + SSL is ready: APP_URL = 'https://your-domain', COOKIE_SECURE = 'true'
-        APP_URL                = 'http://204.12.218.208:4044'
-        COOKIE_SECURE          = 'false'   // must stay 'false' while the app is opened on plain http://IP:port
+        // URL people open in the browser (nginx + SSL in front of port 4044). The mobile app uses the same address.
+        APP_URL                = 'https://www.lavistavivere.in'
+        COOKIE_SECURE          = 'true'    // login cookies only travel over HTTPS – set 'false' only if the site is ever opened on plain http://IP:port
         CORS_ORIGINS           = ''
         // Uploads / misc
         MAX_UPLOAD_MB          = '25'
