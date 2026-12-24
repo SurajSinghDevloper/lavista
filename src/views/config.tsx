@@ -131,6 +131,56 @@ export const vendorColumns: Column[] = [
 ];
 
 /* ------------------------------- Contractors ----------------------------- */
+// A contractor's own app login (declared before contractorFields, which uses it)
+const LOGIN_MODES = [
+  { value: "none", label: "No login" },
+  { value: "new", label: "Create a login for this contractor" },
+  { value: "existing", label: "Use a login already in Team" },
+] as const;
+
+/** How the contractor signs in – their phone when the login has no real email. */
+export function contractorLoginText(login: any) {
+  if (!login) return "";
+  const email = login.email && !String(login.email).endsWith("@contractor.invalid") ? login.email : "";
+  return [login.phone, email].filter(Boolean).join(" or ") + (login.isActive === false ? " (switched off)" : "");
+}
+
+/** Same fields in the mobile app (mobile/src/config/modules/core.ts). */
+export function contractorLoginFields(): Field[] {
+  const linked = (v: Record<string, any>) => !!v.loginInfo;
+  const mode = (v: Record<string, any>) => v["appLogin.mode"];
+  return [
+    { name: "s3", label: "App login", type: "section" },
+    {
+      name: "loginInfo",
+      label: "Signs in with",
+      disabled: true,
+      load: (r) => contractorLoginText(r.login) || undefined,
+      hidden: (v) => !linked(v),
+      help: "They see the sites they have work orders on. To reset the password or switch the login off, open Team.",
+      span: 2,
+    },
+    {
+      name: "appLogin.mode",
+      label: "Login to the LA-VISTA app",
+      type: "select",
+      options: LOGIN_MODES,
+      hidden: linked,
+      help: "With a login the contractor sees the sites you assign them (through work orders) and the tasks you give them – no money of the site, no other contractors.",
+      span: 2,
+    },
+    { name: "appLogin.email", label: "Login email (optional)", type: "email", hidden: (v) => linked(v) || mode(v) !== "new", help: "Leave empty – they sign in with the phone number above." },
+    {
+      name: "appLogin.password",
+      label: "Password",
+      type: "password",
+      hidden: (v) => linked(v) || mode(v) !== "new",
+      help: "At least 8 characters with letters and numbers. They choose their own the first time they sign in.",
+    },
+    { name: "appLogin.user", label: "Team member", type: "ref", ref: REF.user, hidden: (v) => linked(v) || mode(v) !== "existing", help: "Their role becomes Contractor.", span: 2 },
+  ];
+}
+
 export const contractorFields: Field[] = [
   { name: "name", label: "Name / firm", required: true },
   { name: "trade", label: "Main trade", type: "select", options: TRADES, required: true, help: "What they mostly do. Other work goes in the rate card below." },
@@ -164,6 +214,7 @@ export const contractorFields: Field[] = [
   { name: "bank.upi", label: "UPI ID" },
   { name: "isActive", label: "Active", type: "checkbox", placeholder: "Active" },
   { name: "notes", label: "Notes", type: "textarea" },
+  ...contractorLoginFields(),
 ];
 
 /** "Painting ₹18 per sq.ft · Carpentry ₹900 per day" */
@@ -176,7 +227,19 @@ export function rateCard(r: any, max = 3) {
 }
 
 export const contractorColumns: Column[] = [
-  { key: "name", label: "Contractor", render: (r) => <span><span className="font-medium">{r.name}</span><span className="block text-xs text-muted">{r.contractorNo}</span></span> },
+  {
+    key: "name",
+    label: "Contractor",
+    render: (r) => (
+      <span>
+        <span className="font-medium">{r.name}</span>
+        <span className="block text-xs text-muted">
+          {r.contractorNo}
+          {r.login && <Badge color={r.login.isActive === false ? "gray" : "sky"} className="ml-1.5">App login</Badge>}
+        </span>
+      </span>
+    ),
+  },
   {
     key: "trade",
     label: "Trades",

@@ -195,6 +195,20 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     "users:read",
     "settings:read",
   ],
+  // Outside contractor with their own login: only the sites they have a work order on, their own
+  // work orders, tasks given to them, and site reporting. No money of the site, no other contractors.
+  contractor: [
+    "dashboard:read",
+    "projects:read",
+    "designs:read",
+    "workorders:read",
+    ...rw("tasks"),
+    ...rw("daily_reports"),
+    "checklists:read",
+    ...rw("material_requests"),
+    ...rw("files"),
+    "settings:read",
+  ],
 };
 
 export function permissionsFor(role: Role, extra: string[] = []): Permission[] {

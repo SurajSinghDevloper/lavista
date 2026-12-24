@@ -492,7 +492,7 @@ export function ContractorsPage() {
       entityName="contractor"
       columns={contractorColumns}
       fields={contractorFields}
-      defaults={{ isActive: true }}
+      defaults={{ isActive: true, "appLogin.mode": "none" }}
       filters={[{ name: "trade", label: "Trade", options: TRADES }]}
       createLabel="Add contractor"
       searchPlaceholder="Name, phone…"

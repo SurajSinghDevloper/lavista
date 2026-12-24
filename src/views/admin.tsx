@@ -512,9 +512,12 @@ export function RolesPage() {
                 <Button size="sm" variant="secondary" icon={<Copy className="size-4" />} onClick={() => setAdding({ label: `${role.label} (copy)`, from: role.value })}>
                   Copy
                 </Button>
-                <Button size="sm" variant="secondary" icon={<Trash2 className="size-4" />} onClick={removeRole}>
-                  Delete
-                </Button>
+                {/* contractor logins made from the Contractors page need this role */}
+                {role.value !== "contractor" && (
+                  <Button size="sm" variant="secondary" icon={<Trash2 className="size-4" />} onClick={removeRole}>
+                    Delete
+                  </Button>
+                )}
               </div>
             )
           }

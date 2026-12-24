@@ -11,6 +11,8 @@ const UserSchema = makeSchema({
   designation: { type: String, trim: true },
   department: { type: String },
   extraPermissions: { type: [String], default: [] },
+  /** Set when this login belongs to a contractor – they then see the sites of that contractor's work orders. */
+  contractor: { type: ObjectId, ref: "Contractor", index: true, sparse: true },
   avatar: { type: ObjectId, ref: "File" },
   isActive: { type: Boolean, default: true, index: true },
   mustChangePassword: { type: Boolean, default: false },

@@ -27,7 +27,7 @@ import {
   WorkOrder,
   serialize,
 } from "../models";
-import { assertProjectAccess, audit, notify, projectFilter, round2 } from "../services/core";
+import { assertProjectAccess, audit, hideSiteMoney, isContractorLogin, notify, projectFilter, round2 } from "../services/core";
 import { materialFromStockByProject, scheduleAmounts, syncMilestones } from "../services/money";
 import { istStartOfDay } from "../services/numbering";
 import { getSetting } from "../services/settings";
@@ -115,6 +115,7 @@ export const projects = crud({
   numbering: { field: "projectNo", prefix: "PRJ" },
   ownerField: "createdBy",
   scope: ({ user }) => projectFilter(user),
+  present: (doc, ctx) => hideSiteMoney(ctx.user, doc), // a contractor's login doesn't see contract value / budget
   beforeCreate: async (data, ctx) => {
     data.stage ??= "site_visit";
     data.stageHistory = [{ stage: data.stage, by: ctx.user.id, note: "Site created" }];
@@ -246,13 +247,15 @@ export const projectSummary = api({ perm: "projects:read" }, async ({ params, us
       { $project: { total: { $size: "$items" }, done: { $size: { $filter: { input: "$items", cond: "$$this.checked" } } } } },
       { $group: { _id: null, total: { $sum: "$total" }, done: { $sum: "$done" } } },
     ]),
-    WorkOrder.countDocuments({ project: pid }),
+    // a contractor's login counts only their own work orders (the only ones they can open)
+    WorkOrder.countDocuments({ project: pid, ...(user.contractor ? { contractor: new Types.ObjectId(user.contractor) } : {}) }),
   ]);
   // overdue = due day (India time) is over, not "05:30 IST on the due day"
   const overdue = await Task.countDocuments({ project: pid, status: { $nin: ["done", "cancelled"] }, dueDate: { $lt: istStartOfDay() } });
+  const contractor = isContractorLogin(user); // an outside contractor doesn't see the site's value
   return {
-    contractValue: p.contractValue ?? 0,
-    budget: p.budget ?? 0,
+    contractValue: contractor ? null : p.contractValue ?? 0,
+    budget: contractor ? null : p.budget ?? 0,
     outstanding: finance ? round2((p.contractValue ?? 0) - finance.received) : null, // would reveal "received"
     finance,
     tasks: Object.fromEntries(tasks.map((t: any) => [t._id, t.n])),

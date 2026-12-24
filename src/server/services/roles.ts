@@ -11,6 +11,8 @@ export type RoleDef = { value: string; label: string; color?: string; permission
 
 const KEY = "roles";
 const BUILT_IN = new Set<string>(ROLES.map((r) => r.value));
+/** Roles the software itself relies on (contractor logins are created with "contractor") – they always exist. */
+export const REQUIRED_ROLES = ["contractor"];
 const ACTIONS = new Set(["read", "write", "delete", "approve", "all"]);
 const RES = new Set<string>(RESOURCES);
 
@@ -40,6 +42,11 @@ function normalize(saved?: RoleDef[] | null): RoleDef[] {
       permissions: [...new Set((r.permissions ?? []).filter((p) => p !== "*" && isValidPermission(p)))],
       builtIn: BUILT_IN.has(r.value),
     }));
+  // roles saved before a required role was added (or deleted by hand) get it back with its default permissions
+  for (const value of REQUIRED_ROLES) {
+    const def = DEFAULT_ROLE_DEFS.find((d) => d.value === value);
+    if (def && !others.some((r) => r.value === value)) others.push({ value: def.value, label: def.label, color: def.color ?? "gray", permissions: [...def.permissions], builtIn: true });
+  }
   return [{ value: "admin", label: adminLabel, color: "purple", permissions: ["*"], builtIn: true }, ...others];
 }
 

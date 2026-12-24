@@ -17,7 +17,7 @@ import {
   Task,
   serialize,
 } from "../models";
-import { accessibleProjectIds, projectFilter, round2 } from "../services/core";
+import { accessibleProjectIds, hideSiteMoney, projectFilter, round2 } from "../services/core";
 import { materialFromStockByProject } from "../services/money";
 import { IST_TZ, istParts, istStartOfDay, istStartOfMonth, parseIstDate } from "../services/numbering";
 
@@ -117,7 +117,7 @@ export const dashboard = api({ perm: "dashboard:read" }, async ({ user }) => {
     out.sites = {
       active: byStage.reduce((a: number, s: any) => a + s.n, 0),
       byStage: Object.fromEntries(byStage.map((s: any) => [s._id, s.n])),
-      list: serialize(active),
+      list: (serialize(active) as any[]).map((p) => hideSiteMoney(user, p)),
       delayed: active.filter((p: any) => p.expectedEndDate && new Date(p.expectedEndDate) < today).length,
     };
   }

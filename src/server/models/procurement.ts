@@ -60,6 +60,8 @@ const ContractorSchema = makeSchema({
   createdBy: { type: ObjectId, ref: "User" },
 });
 ContractorSchema.index({ "rates.trade": 1 });
+/** The contractor's own app login, if they have one (User.contractor points here). */
+ContractorSchema.virtual("login", { ref: "User", localField: "_id", foreignField: "contractor", justOne: true });
 export const Contractor = defineModel("Contractor", ContractorSchema);
 
 /* ----------------------- Work order (contractor ↔ site) ------------------ */

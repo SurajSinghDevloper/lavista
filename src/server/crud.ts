@@ -35,6 +35,8 @@ export type CrudConfig = {
   /** Restrict by accessible sites through the `project` field. "optional" allows records without project. */
   projectScoped?: boolean | "optional";
   label?: (doc: any) => string;
+  /** Last change to a record before it is sent (list + get), e.g. hide fields this user shouldn't see. */
+  present?: (doc: any, ctx: Ctx) => any;
   auditFields?: string[];
   beforeCreate?: (data: any, ctx: Ctx) => Promise<any> | any;
   afterCreate?: (doc: any, ctx: Ctx) => Promise<void> | void;
@@ -118,7 +120,8 @@ export function crud(cfg: CrudConfig) {
     const pop = cfg.listPopulate ?? cfg.populate;
     if (pop) query = query.populate(pop);
     const [rows, total] = await Promise.all([query.lean(), cfg.model.countDocuments(filter)]);
-    return ok(serialize(rows), { meta: { page, limit, total, pages: Math.ceil(total / limit) } });
+    const out = serialize(rows) as any[];
+    return ok(cfg.present ? out.map((r) => cfg.present!(r, ctx)) : out, { meta: { page, limit, total, pages: Math.ceil(total / limit) } });
   });
 
   const get = api({ perm: `${cfg.resource}:read` }, async (ctx) => {
@@ -128,7 +131,7 @@ export function crud(cfg: CrudConfig) {
     if (cfg.populate) query = query.populate(cfg.populate);
     const doc = await query.lean();
     if (!doc) throw notFound(`This ${cfg.entity.toLowerCase()} could not be found. It may have been deleted, or you may not have access to it.`);
-    return serialize(doc);
+    return cfg.present ? cfg.present(serialize(doc), ctx) : serialize(doc);
   });
 
   const create = api({ perm: `${cfg.resource}:write` }, async (ctx) => {

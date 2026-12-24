@@ -35,6 +35,8 @@ export const ROLES = opts([
   { value: "accountant", label: "Accountant", color: "green" },
   { value: "store", label: "Store / Factory", color: "orange" },
   { value: "staff", label: "Office Staff", color: "gray" },
+  // a contractor's own login (made from the Contractors page) – sees only the sites they have work orders on
+  { value: "contractor", label: "Contractor", color: "sky" },
 ] as const);
 export type Role = (typeof ROLES)[number]["value"];
 

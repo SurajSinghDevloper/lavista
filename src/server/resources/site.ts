@@ -1,11 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { Types } from "mongoose";
 import { z } from "zod";
 import { CHECKLIST_STATUS, WORK_ORDER_STATUS, values } from "@/lib/constants";
 import { crud } from "../crud";
 import { api, assertId, badRequest, notFound, parseBody } from "../http";
 import { Checklist, Contractor, DailyReport, Expense, Project, WorkOrder, serialize } from "../models";
-import { assertProjectAccess, computeItems, notify, round2 } from "../services/core";
-import { aliasId, zBool, zDate, zId, zLineItem, zMoney, zNum, zOptEnum, zOption, zOptOption, zOptPhone, zPercent, zRef, zRefs, zStr, zText } from "../validators";
+import { assertProjectAccess, computeItems, contractorLoginIds, notify, round2 } from "../services/core";
+import { applyContractorLogin, checkLoginPhone, prepareContractorLogin, syncContractorLogin, unlinkContractorLogin } from "../services/contractor-login";
+import { aliasId, zBool, zDate, zEmail, zId, zLineItem, zMoney, zNum, zOptEnum, zOption, zOptOption, zOptPhone, zPercent, zRef, zRefs, zStr, zText } from "../validators";
 import { advanceStageIf } from "./projects";
 
 /* -------------------------------- Checklists ----------------------------- */
@@ -233,6 +235,10 @@ const contractorBase = {
   rating: z.coerce.number().min(0).max(5).optional(),
   isActive: zBool,
   notes: zText(5000),
+  /** Give the contractor their own app login: create one, or use a login that already exists in Team. */
+  appLogin: z
+    .object({ mode: z.enum(["none", "new", "existing"]).optional(), email: zEmail, password: z.string().max(200).optional(), user: zRef })
+    .optional(),
 };
 
 export const contractors = crud({
@@ -246,17 +252,33 @@ export const contractors = crud({
   filterFields: { trade: ["trade", "rates.trade"] }, // "Painting" also finds a carpenter who has a painting rate
   sortable: ["name", "createdAt", "rating"],
   defaultSort: "name",
+  populate: { path: "login", select: "name email phone isActive lastLoginAt" },
   numbering: { field: "contractorNo", prefix: "CON" },
   ownerField: "createdBy",
-  beforeCreate: (data) => {
+  beforeCreate: async (data, ctx) => {
     syncMainRate(data);
     if (!data.trade) throw badRequest("Please choose the contractor's main trade, or add at least one rate line.");
+    (ctx as any).login = await prepareContractorLogin(data.appLogin, { phone: data.phone }, ctx.user);
+    delete data.appLogin;
     return data;
   },
-  beforeUpdate: (data, existing) => syncMainRate(data, existing),
+  afterCreate: (doc, ctx) => applyContractorLogin(doc, (ctx as any).login, ctx.user, ctx.ip),
+  beforeUpdate: async (data, existing, ctx) => {
+    syncMainRate(data, existing);
+    const phone = data.phone !== undefined ? data.phone : existing.phone;
+    (ctx as any).login = await prepareContractorLogin(data.appLogin, { _id: existing._id, phone }, ctx.user);
+    delete data.appLogin;
+    if (data.phone && data.phone !== existing.phone) await checkLoginPhone(existing._id, data.phone);
+    return data;
+  },
+  afterUpdate: async (doc, before, ctx) => {
+    await syncContractorLogin(doc, before);
+    await applyContractorLogin(doc, (ctx as any).login, ctx.user, ctx.ip);
+  },
   beforeDelete: async (doc) => {
     if (await WorkOrder.exists({ contractor: doc._id })) throw badRequest("Contractor has work orders – deactivate instead");
   },
+  afterDelete: (doc) => unlinkContractorLogin(doc._id),
 });
 
 /* ------------------------------- Work orders ----------------------------- */
@@ -299,6 +321,8 @@ export const workOrders = crud({
   numbering: { field: "woNo", prefix: "WO" },
   ownerField: "createdBy",
   projectScoped: true,
+  // a contractor's login sees only their own work orders, not what other contractors on the site are paid
+  scope: ({ user }) => (user.contractor ? { contractor: new Types.ObjectId(user.contractor) } : {}),
   label: (d) => d.woNo,
   beforeCreate: async (data) => {
     if (!data.trade) {
@@ -309,12 +333,28 @@ export const workOrders = crud({
   },
   afterCreate: async (doc, ctx) => {
     await advanceStageIf(doc.project, ["quotation", "contractor_selection"], "procurement", ctx.user.id, "Contractors selected");
+    await tellContractor(doc, ctx.user.id);
   },
   beforeUpdate: (data) => woTotals(data),
+  afterUpdate: async (doc, before, ctx) => {
+    // given to another contractor, or brought back from "terminated": the (new) contractor gets the site
+    if (String(doc.contractor) !== String(before.contractor) || (before.status === "terminated" && doc.status !== "terminated")) {
+      await tellContractor(doc, ctx.user.id);
+    }
+  },
   beforeDelete: async (doc) => {
     if (await Expense.exists({ workOrder: doc._id })) throw badRequest("Work order has payments – mark it Terminated instead");
   },
 });
+
+/** The contractor's own login hears that a site was given to them (it now shows in their app). */
+async function tellContractor(doc: any, byUserId: string) {
+  if (doc.status === "terminated") return;
+  const ids = await contractorLoginIds(doc.contractor);
+  if (!ids.length) return;
+  const p = await Project.findById(doc.project).select("name projectNo").lean<any>();
+  await notify(ids, { title: "New site assigned to you", message: `${p?.projectNo ?? ""} – ${p?.name ?? ""} (${doc.woNo})`.trim(), link: `/projects/${doc.project}`, type: "project" }, byUserId);
+}
 
 export async function syncWorkOrderPaid(woId: unknown) {
   if (!woId) return;

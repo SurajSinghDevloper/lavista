@@ -4,7 +4,7 @@ import { Types } from "mongoose";
 import { can } from "@/lib/permissions";
 import type { AuthUser } from "../auth";
 import { forbidden, notFound } from "../http";
-import { AuditLog, Notification, Project } from "../models";
+import { AuditLog, Notification, Project, User } from "../models";
 
 /* ---------------------------- Document numbers -------------------------- */
 export { financialYear, nextNumber } from "./numbering";
@@ -66,7 +66,29 @@ export async function notify(
 export function projectFilter(user: AuthUser): Record<string, unknown> {
   if (can(user.permissions, "projects:all")) return {};
   const uid = new Types.ObjectId(user.id);
-  return { $or: [{ manager: uid }, { designer: uid }, { supervisor: uid }, { members: uid }, { createdBy: uid }] };
+  const or: Record<string, unknown>[] = [{ manager: uid }, { designer: uid }, { supervisor: uid }, { members: uid }, { createdBy: uid }];
+  // a contractor's login: the sites their work orders are on
+  if (user.contractorSites?.length) or.push({ _id: { $in: user.contractorSites.map((id) => new Types.ObjectId(id)) } });
+  return { $or: or };
+}
+
+/** True for a contractor's own login – they must not see the money side of a site or other contractors' deals. */
+export const isContractorLogin = (user: Pick<AuthUser, "contractor">) => !!user.contractor;
+
+/** Site fields an outside contractor shouldn't see. */
+const SITE_MONEY_FIELDS = ["contractValue", "budget", "paymentSchedule"];
+export function hideSiteMoney<T>(user: Pick<AuthUser, "contractor">, doc: T): T {
+  if (!isContractorLogin(user) || !doc || typeof doc !== "object") return doc;
+  const out = { ...(doc as Record<string, unknown>) };
+  for (const k of SITE_MONEY_FIELDS) delete out[k];
+  return out as T;
+}
+
+/** The login (if any) of a contractor – to tell them about new work orders / tasks. */
+export async function contractorLoginIds(contractorId: unknown) {
+  if (!contractorId) return [];
+  const rows = await User.find({ contractor: contractorId, isActive: true }).select("_id").lean<{ _id: Types.ObjectId }[]>();
+  return rows.map((r) => r._id);
 }
 
 /** null ⇒ all projects; otherwise list of accessible project ids. */

@@ -6,7 +6,7 @@ import { can } from "@/lib/permissions";
 import { crud } from "../crud";
 import { api, assertId, badRequest, conflict, forbidden, notFound, parseBody, type Ctx } from "../http";
 import { Attendance, Project, Task, User, serialize } from "../models";
-import { assertProjectAccess, audit, nextNumber, notify } from "../services/core";
+import { assertProjectAccess, audit, contractorLoginIds, nextNumber, notify } from "../services/core";
 import { istStartOfDay } from "../services/numbering";
 import { aliasId, zBool, zDate, zId, zLocation, zOptEnum, zOptOption, zRef, zRefs, zStr, zText } from "../validators";
 
@@ -38,7 +38,10 @@ const taskUpdate = z.object(taskBase).partial();
 function taskScope({ user }: Ctx) {
   if (can(user.permissions, "tasks:all")) return {};
   const uid = new Types.ObjectId(user.id);
-  return { $or: [{ assignedTo: uid }, { assignedBy: uid }] };
+  const or: Record<string, unknown>[] = [{ assignedTo: uid }, { assignedBy: uid }];
+  // a contractor's login also sees the tasks given to that contractor
+  if (user.contractor) or.push({ contractor: new Types.ObjectId(user.contractor) });
+  return { $or: or };
 }
 
 const taskPopulate = [
@@ -106,7 +109,7 @@ export const tasks = crud({
     return data;
   },
   afterCreate: async (doc, ctx) => {
-    await notify([doc.assignedTo], { title: "New task assigned", message: doc.title, link: `/tasks?open=${doc._id}`, type: "task" }, ctx.user.id);
+    await notify([doc.assignedTo, ...(await contractorLoginIds(doc.contractor))], { title: "New task assigned", message: doc.title, link: `/tasks?open=${doc._id}`, type: "task" }, ctx.user.id);
   },
   beforeUpdate: (data, existing, ctx) => {
     const manager = can(ctx.user.permissions, "tasks:all") || String(existing.assignedBy) === ctx.user.id;

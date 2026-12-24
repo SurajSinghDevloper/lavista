@@ -9,6 +9,7 @@ import { permissionsForRole } from "./services/roles";
 import { connectDB } from "./db";
 import { env } from "./env";
 import { Session, User } from "./models/auth";
+import { WorkOrder } from "./models/procurement";
 
 export const COOKIE_ACCESS = "lv_at";
 export const COOKIE_REFRESH = "lv_rt";
@@ -21,6 +22,10 @@ export type AuthUser = {
   role: Role;
   permissions: Permission[];
   sessionId: string;
+  /** Contractor record this login belongs to (contractor logins only). */
+  contractor?: string;
+  /** Sites this contractor works on – from their work orders (anything but "terminated"). */
+  contractorSites?: string[];
 };
 
 /* -------------------------------- Passwords ------------------------------ */
@@ -88,7 +93,7 @@ export async function getAuthUser(req: NextRequest): Promise<{ user: AuthUser; v
 
   await connectDB();
   const [user, session] = await Promise.all([
-    User.findById(claims.sub).select("name email role isActive tokenVersion extraPermissions").lean<{
+    User.findById(claims.sub).select("name email role isActive tokenVersion extraPermissions contractor").lean<{
       _id: unknown;
       name: string;
       email: string;
@@ -96,10 +101,17 @@ export async function getAuthUser(req: NextRequest): Promise<{ user: AuthUser; v
       isActive: boolean;
       tokenVersion: number;
       extraPermissions?: string[];
+      contractor?: unknown;
     }>(),
     Session.exists({ _id: claims.sid, revokedAt: null, expiresAt: { $gt: new Date() } }),
   ]);
   if (!user || !user.isActive || !session || (user.tokenVersion ?? 0) !== claims.tv) return null;
+
+  // a contractor's login sees the sites they are assigned to through work orders (always fresh – no re-login needed)
+  const contractor = user.contractor ? String(user.contractor) : undefined;
+  const contractorSites = contractor
+    ? ((await WorkOrder.distinct("project", { contractor: user.contractor, status: { $ne: "terminated" } })) as unknown[]).map(String)
+    : undefined;
 
   return {
     viaCookie,
@@ -110,6 +122,8 @@ export async function getAuthUser(req: NextRequest): Promise<{ user: AuthUser; v
       role: user.role,
       permissions: await permissionsForRole(user.role, user.extraPermissions ?? []),
       sessionId: claims.sid,
+      contractor,
+      contractorSites,
     },
   };
 }
