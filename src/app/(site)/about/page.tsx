@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { featureHref, serviceHref } from "@/components/site/content";
 import { siteData } from "@/components/site/data";
 import { IMG } from "@/components/site/images";
+import { CountUp } from "@/components/site/motion";
 import { Arrow, Container, CtaBand, LearnMore, LinkButton, PageHero, Pillars, Process, SectionTitle } from "@/components/site/ui";
 
 export const metadata: Metadata = {
@@ -48,7 +49,9 @@ async function Numbers() {
       <Container className="flex flex-wrap items-center justify-around gap-10 text-center">
         {items.map((s) => (
           <div key={s.label} className="reveal">
-            <p className="font-display text-6xl font-semibold text-brand-600">{s.n}</p>
+            <p className="font-display text-6xl font-semibold text-brand-600">
+              <CountUp value={s.n} />
+            </p>
             <p className="mt-1 text-sm font-medium uppercase tracking-wider text-stone-500">{s.label}</p>
           </div>
         ))}
@@ -80,11 +83,11 @@ export default function AboutPage() {
       {/* story */}
       <section className="py-24 sm:py-32">
         <Container className="grid items-center gap-16 lg:grid-cols-12">
-          <div className="reveal relative lg:col-span-5">
-            <div className="relative aspect-[3/4] overflow-hidden rounded-[2rem] shadow-2xl shadow-stone-900/15">
-              <Image src={IMG.studio} alt="A styled corner with a round mirror and plants" fill placeholder="blur" sizes="(min-width: 1024px) 40vw, 90vw" className="object-cover" />
+          <div className="relative lg:col-span-5">
+            <div className="unveil relative aspect-[3/4] overflow-hidden rounded-[2rem] shadow-2xl shadow-stone-900/15">
+              <Image src={IMG.studio} alt="A styled corner with a round mirror and plants" fill placeholder="blur" sizes="(min-width: 1024px) 40vw, 90vw" className="photo-drift object-cover" />
             </div>
-            <div className="absolute -bottom-6 right-6 rounded-2xl bg-ink px-6 py-5 text-white shadow-xl">
+            <div className="float-drift absolute -bottom-6 right-6 rounded-2xl bg-ink px-6 py-5 text-white shadow-xl">
               <p className="font-display text-2xl font-semibold">Design · Make · Build</p>
               <p className="mt-1 text-xs text-stone-400">one team, one point of contact</p>
             </div>
@@ -152,10 +155,10 @@ export default function AboutPage() {
           </div>
           <div className="reveal grid grid-cols-2 gap-4">
             <Link href={serviceHref("bedrooms-wardrobes")} aria-label="Bedrooms & wardrobes" className="relative mt-12 block aspect-[3/4] overflow-hidden rounded-3xl">
-              <Image src={IMG.bedroom} alt="A calm bedroom with a padded headboard" fill placeholder="blur" sizes="(min-width: 1024px) 25vw, 45vw" className="object-cover" />
+              <Image src={IMG.bedroom} alt="A calm bedroom with a padded headboard" fill placeholder="blur" sizes="(min-width: 1024px) 25vw, 45vw" className="photo-drift object-cover" />
             </Link>
             <Link href={serviceHref("living-rooms")} aria-label="Living rooms" className="relative block aspect-[3/4] overflow-hidden rounded-3xl">
-              <Image src={IMG.living} alt="A soft, neutral living room" fill placeholder="blur" sizes="(min-width: 1024px) 25vw, 45vw" className="object-cover" />
+              <Image src={IMG.living} alt="A soft, neutral living room" fill placeholder="blur" sizes="(min-width: 1024px) 25vw, 45vw" className="photo-drift object-cover" />
             </Link>
           </div>
         </Container>

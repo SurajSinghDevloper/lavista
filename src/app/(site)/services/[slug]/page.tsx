@@ -21,7 +21,28 @@ export async function generateMetadata({ params }: PageProps<"/services/[slug]">
   };
 }
 
-export default async function ServicePage({ params }: PageProps<"/services/[slug]">) {
+function DetailSkeleton() {
+  return (
+    <div>
+      <div className="h-[62svh] animate-pulse bg-stone-800" />
+      <Container className="py-20">
+        <div className="h-8 w-1/3 animate-pulse rounded bg-stone-200" />
+      </Container>
+    </div>
+  );
+}
+
+// The URL (params) is read inside <Suspense> so the page shell is the same for every
+// service link — Next.js 16 needs this for instant navigation (see portfolio/[slug]).
+export default function ServicePage({ params }: PageProps<"/services/[slug]">) {
+  return (
+    <Suspense fallback={<DetailSkeleton />}>
+      <Service params={params} />
+    </Suspense>
+  );
+}
+
+async function Service({ params }: Pick<PageProps<"/services/[slug]">, "params">) {
   const s = findService((await params).slug);
   if (!s) notFound();
   const at = SERVICES.indexOf(s);
@@ -29,7 +50,7 @@ export default async function ServicePage({ params }: PageProps<"/services/[slug
 
   return (
     <>
-      <PageHero image={s.img} eyebrow={s.title} title={s.headline} intro={s.intro}>
+      <PageHero morph={`service-${s.slug}`} image={s.img} eyebrow={s.title} title={s.headline} intro={s.intro}>
         <div className="mt-9 flex flex-wrap items-center gap-x-6 gap-y-4">
           <LinkButton href={enquiryHref(s.slug)}>
             Get a free consultation <Arrow />
@@ -75,8 +96,8 @@ export default async function ServicePage({ params }: PageProps<"/services/[slug
 
       <section className="bg-white py-20 sm:py-28">
         <Container className="grid items-center gap-14 lg:grid-cols-2">
-          <div className="reveal relative aspect-[4/3] overflow-hidden rounded-[2rem]">
-            <Image src={s.img} alt="" fill placeholder="blur" sizes="(min-width: 1024px) 50vw, 90vw" className="object-cover" />
+          <div className="unveil relative aspect-[4/3] overflow-hidden rounded-[2rem]">
+            <Image src={s.img} alt="" fill placeholder="blur" sizes="(min-width: 1024px) 50vw, 90vw" className="photo-drift object-cover" />
           </div>
           <div>
             <SectionTitle eyebrow="The details" title="What makes the difference" />
@@ -106,7 +127,7 @@ export default async function ServicePage({ params }: PageProps<"/services/[slug
       <section className="bg-white py-20 sm:py-28">
         <Container>
           <SectionTitle eyebrow="Explore more" title="Other spaces we design" />
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="stagger mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {others.map((o) => (
               <ServiceCard key={o.slug} s={o} />
             ))}

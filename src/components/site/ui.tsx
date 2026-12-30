@@ -2,7 +2,7 @@
 import Image, { type StaticImageData } from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { Suspense, type ReactNode } from "react";
+import { Suspense, ViewTransition, type ReactNode } from "react";
 import clsx from "clsx";
 import { FEATURES, STEPS, featureHref, stepHref } from "./content";
 import { IMG } from "./images";
@@ -42,7 +42,7 @@ const BTN: Record<BtnTone, string> = {
   outline: "border border-stone-300 text-ink hover:border-ink",
 };
 export function LinkButton({ href, children, tone = "brand", className, external }: { href: string; children: ReactNode; tone?: BtnTone; className?: string; external?: boolean }) {
-  const cls = cx("group inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold tracking-wide transition duration-300", BTN[tone], className);
+  const cls = cx("group inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 text-sm font-semibold tracking-wide transition duration-300 active:scale-[0.97]", BTN[tone], className);
   if (external || href.startsWith("http") || href.startsWith("tel:") || href.startsWith("mailto:")) {
     return (
       <a href={href} className={cls} {...(href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
@@ -58,23 +58,43 @@ export function LinkButton({ href, children, tone = "brand", className, external
 }
 export const Arrow = () => <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-1" />;
 
-/** Big photo header used at the top of every page (the site header floats over it). */
-export function PageHero({ image, eyebrow, title, intro, children, tall }: { image: StaticImageData | string; eyebrow?: string; title: ReactNode; intro?: ReactNode; children?: ReactNode; tall?: boolean }) {
+/**
+ * Big photo header used at the top of every page (the site header floats over it).
+ * `morph`: the same name as on the card that leads here – the card's photo then grows into this header.
+ */
+export function PageHero({ image, eyebrow, title, intro, children, tall, morph }: { image: StaticImageData | string; eyebrow?: string; title: ReactNode; intro?: ReactNode; children?: ReactNode; tall?: boolean; morph?: string }) {
+  const photo = (
+    <div className="absolute inset-0 -z-10 overflow-hidden">
+      <div className="hero-drift absolute inset-0">
+        {typeof image === "string" ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={image} alt="" className="hero-photo absolute inset-0 size-full object-cover" />
+        ) : (
+          <Image src={image} alt="" fill priority placeholder="blur" sizes="100vw" className="hero-photo object-cover" />
+        )}
+      </div>
+    </div>
+  );
   return (
     <section className={cx("relative isolate flex items-end overflow-hidden bg-ink", tall ? "min-h-[92svh]" : "min-h-[62svh] sm:min-h-[68svh]")}>
-      {typeof image === "string" ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={image} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
+      {morph ? (
+        <ViewTransition name={morph} share="morph" default="none">
+          {photo}
+        </ViewTransition>
       ) : (
-        <Image src={image} alt="" fill priority placeholder="blur" sizes="100vw" className="-z-10 object-cover" />
+        photo
       )}
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/45 to-black/30" />
       <Container className={cx("pt-36", tall ? "pb-20 sm:pb-28" : "pb-14 sm:pb-20")}>
         <div className="max-w-3xl">
-          {eyebrow && <Eyebrow light>{eyebrow}</Eyebrow>}
-          <h1 className={cx("mt-5 font-display font-semibold leading-[0.98] text-white", tall ? "text-5xl sm:text-7xl lg:text-[86px]" : "text-5xl sm:text-6xl lg:text-7xl")}>{title}</h1>
-          {intro && <p className="mt-6 max-w-2xl text-base leading-relaxed text-stone-200 sm:text-lg">{intro}</p>}
-          {children}
+          {eyebrow && (
+            <div className="hero-rise">
+              <Eyebrow light>{eyebrow}</Eyebrow>
+            </div>
+          )}
+          <h1 className={cx("hero-title mt-5 font-display font-semibold leading-[0.98] text-white", tall ? "text-5xl sm:text-7xl lg:text-[86px]" : "text-5xl sm:text-6xl lg:text-7xl")}>{title}</h1>
+          {intro && <p className="hero-rise mt-6 max-w-2xl text-base leading-relaxed text-stone-200 [animation-delay:300ms] sm:text-lg">{intro}</p>}
+          {children && <div className="hero-rise [animation-delay:450ms]">{children}</div>}
         </div>
       </Container>
     </section>
@@ -111,13 +131,15 @@ export function Pillars({ className, except }: { className?: string; except?: st
 /* ------------------------------- Process ------------------------------- */
 export function Process({ dark }: { dark?: boolean }) {
   return (
-    <ol className="grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+    <ol className="stagger grid gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
       {STEPS.map((s, i) => (
         <li key={s.id} className="reveal">
           <Link href={stepHref(s.id)} className="group block">
           <div className="flex items-center gap-4">
-            <span className={cx("font-display text-6xl font-semibold leading-none", dark ? "text-brand-400/40" : "text-brand-200")}>{String(i + 1).padStart(2, "0")}</span>
-            <span className={cx("h-px flex-1", dark ? "bg-white/15" : "bg-stone-200")} />
+            <span className={cx("font-display text-6xl font-semibold leading-none", "transition-colors duration-300", dark ? "text-brand-400/40 group-hover:text-brand-300" : "text-brand-200 group-hover:text-brand-500")}>{String(i + 1).padStart(2, "0")}</span>
+            <span className={cx("relative h-px flex-1", dark ? "bg-white/15" : "bg-stone-200")}>
+              <span className={cx("draw-line absolute inset-0", dark ? "bg-brand-400" : "bg-brand-500")} />
+            </span>
             <s.icon className={cx("size-5", dark ? "text-brand-300" : "text-brand-600")} />
           </div>
           <h3 className={cx("mt-5 font-display text-2xl font-semibold transition-colors", dark ? "text-white group-hover:text-brand-200" : "text-ink group-hover:text-brand-700")}>{s.title}</h3>
@@ -157,7 +179,7 @@ async function CtaContact() {
 export function CtaBand({ title = "Let's create a space you'll love coming home to.", text = "Tell us about your home or office. The first consultation is free, and there is no obligation.", href = "/contact" }: { title?: string; text?: string; href?: string }) {
   return (
     <section className="relative isolate overflow-hidden bg-ink py-24 sm:py-32">
-      <Image src={IMG.cta} alt="" fill placeholder="blur" sizes="100vw" className="-z-10 object-cover opacity-40" />
+      <Image src={IMG.cta} alt="" fill placeholder="blur" sizes="100vw" className="photo-drift -z-10 object-cover opacity-40" />
       <div className="absolute inset-0 -z-10 bg-gradient-to-r from-ink via-ink/85 to-ink/40" />
       <Container>
         <div className="reveal max-w-2xl">

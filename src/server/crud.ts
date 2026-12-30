@@ -24,6 +24,10 @@ export type CrudConfig = {
   dateField?: string;
   sortable?: string[];
   defaultSort?: string;
+  /** Sorting ascending by one of these fields puts records without a value LAST (MongoDB puts them first). */
+  nullsLast?: string[];
+  /** Extra list filters read from the query string, e.g. ?due=overdue. */
+  listFilter?: (sp: URLSearchParams, ctx: Ctx) => Record<string, unknown>[];
   populate?: any;
   listPopulate?: any;
   listSelect?: string;
@@ -61,8 +65,11 @@ export async function scopeFor(cfg: CrudConfig, ctx: Ctx) {
   return { $and: parts };
 }
 
-export function buildListFilter(cfg: CrudConfig, ctx: Ctx) {
-  const { q, sp } = listParams(ctx.req);
+/** `params` overrides the request's query string (e.g. the task summary drops the date filters). */
+export function buildListFilter(cfg: CrudConfig, ctx: Ctx, params?: URLSearchParams) {
+  const fromReq = listParams(ctx.req);
+  const sp = params ?? fromReq.sp;
+  const q = params ? (params.get("q") || "").trim().slice(0, 100) : fromReq.q;
   const and: Record<string, unknown>[] = [];
   if (q && cfg.search?.length) {
     const rx = new RegExp(escapeRegex(q), "i");
@@ -97,7 +104,15 @@ export function buildListFilter(cfg: CrudConfig, ctx: Ctx) {
     if (to && !isNaN(Date.parse(to))) range.$lte = dateOnly(to) ? new Date(Date.parse(to) + 86_400_000 - IST_MS - 1) : new Date(to);
     if (Object.keys(range).length) and.push({ [cfg.dateField]: range });
   }
+  if (cfg.listFilter) and.push(...cfg.listFilter(sp, ctx));
   return and;
+}
+
+/** "-comments -files" → { comments: 0, files: 0 } (only exclusions are supported in the aggregate path). */
+function exclusionProjection(select?: string) {
+  const parts = (select ?? "").split(/\s+/).filter(Boolean);
+  if (!parts.length || parts.some((p) => !p.startsWith("-"))) return null;
+  return Object.fromEntries(parts.map((p) => [p.slice(1), 0]));
 }
 
 async function populated(cfg: CrudConfig, id: unknown) {
@@ -115,11 +130,29 @@ export function crud(cfg: CrudConfig) {
     const scope = await scopeFor(cfg, ctx);
     const and = [...buildListFilter(cfg, ctx), ...(Object.keys(scope).length ? [scope] : [])];
     const filter = and.length ? { $and: and } : {};
-    let query = cfg.model.find(filter).sort(sort).skip(skip).limit(limit);
-    if (cfg.listSelect) query = query.select(cfg.listSelect);
     const pop = cfg.listPopulate ?? cfg.populate;
-    if (pop) query = query.populate(pop);
-    const [rows, total] = await Promise.all([query.lean(), cfg.model.countDocuments(filter)]);
+    const sortField = sort.replace(/^-/, "");
+    const projection = exclusionProjection(cfg.listSelect);
+    let rows: any[];
+    let total: number;
+    if (!sort.startsWith("-") && cfg.nullsLast?.includes(sortField) && (projection || !cfg.listSelect)) {
+      // ascending, but records without the value go to the end (e.g. tasks without a due date)
+      const pipeline: any[] = [
+        { $match: filter },
+        { $addFields: { _noValue: { $cond: [{ $ifNull: [`$${sortField}`, false] }, 0, 1] } } },
+        { $sort: { _noValue: 1, [sortField]: 1, createdAt: 1, _id: 1 } },
+        { $skip: skip },
+        { $limit: limit },
+        { $project: { _noValue: 0, ...(projection ?? {}) } },
+      ];
+      [rows, total] = await Promise.all([cfg.model.aggregate(pipeline), cfg.model.countDocuments(filter)]);
+      if (pop) rows = await cfg.model.populate(rows, pop);
+    } else {
+      let query = cfg.model.find(filter).sort(sort).skip(skip).limit(limit);
+      if (cfg.listSelect) query = query.select(cfg.listSelect);
+      if (pop) query = query.populate(pop);
+      [rows, total] = await Promise.all([query.lean(), cfg.model.countDocuments(filter)]);
+    }
     const out = serialize(rows) as any[];
     return ok(cfg.present ? out.map((r) => cfg.present!(r, ctx)) : out, { meta: { page, limit, total, pages: Math.ceil(total / limit) } });
   });

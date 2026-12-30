@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Clock, Mail, MapPin, Phone } from "lucide-react";
 import { Suspense } from "react";
 import { SERVICES, serviceHref } from "./content";
+import { DevelopedBy } from "./developed-by";
 import { NAV } from "./nav";
 import { fullAddress, siteData, telHref, whatsappHref } from "./data";
 import { Container, FacebookIcon, InstagramIcon, WhatsAppIcon, YoutubeIcon } from "./ui";
@@ -137,6 +138,7 @@ export function SiteFooter() {
           <Suspense fallback={<p>LA-VISTA</p>}>
             <Copyright />
           </Suspense>
+          <DevelopedBy dark />
           <Link href="/dashboard" className="hover:text-stone-300">
             Team login
           </Link>

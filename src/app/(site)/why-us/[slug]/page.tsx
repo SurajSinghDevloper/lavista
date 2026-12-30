@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { Suspense } from "react";
 import { ServiceCard } from "@/components/site/cards";
 import { FEATURES, STEPS, featureHref, findService, stepHref } from "@/components/site/content";
 import { Arrow, Container, CtaBand, LinkButton, PageHero, Pillars, SectionTitle } from "@/components/site/ui";
@@ -16,7 +17,28 @@ export async function generateMetadata({ params }: PageProps<"/why-us/[slug]">):
   return { title: f.title, description: f.intro, alternates: { canonical: featureHref(f.slug) } };
 }
 
-export default async function FeaturePage({ params }: PageProps<"/why-us/[slug]">) {
+function DetailSkeleton() {
+  return (
+    <div>
+      <div className="h-[62svh] animate-pulse bg-stone-800" />
+      <Container className="py-20">
+        <div className="h-8 w-1/3 animate-pulse rounded bg-stone-200" />
+      </Container>
+    </div>
+  );
+}
+
+// The URL (params) is read inside <Suspense> so the page shell is the same for every
+// link — Next.js 16 needs this for instant navigation (see portfolio/[slug]).
+export default function FeaturePage({ params }: PageProps<"/why-us/[slug]">) {
+  return (
+    <Suspense fallback={<DetailSkeleton />}>
+      <Feature params={params} />
+    </Suspense>
+  );
+}
+
+async function Feature({ params }: Pick<PageProps<"/why-us/[slug]">, "params">) {
   const f = find((await params).slug);
   if (!f) notFound();
   const step = STEPS.find((s) => s.id === f.step);
@@ -66,7 +88,7 @@ export default async function FeaturePage({ params }: PageProps<"/why-us/[slug]"
               All services <Arrow />
             </LinkButton>
           </div>
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="stagger mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {services.map((s) => (
               <ServiceCard key={s.slug} s={s} />
             ))}

@@ -92,25 +92,187 @@ body {
   }
 }
 
-/* ------------------------------ public website ----------------------------- */
-/* Sections gently rise into view as you scroll (pure CSS; browsers without support simply show them). */
+/* ------------------------------ public website -----------------------------
+   All motion is opt-in: people who ask their device for less motion, and browsers that can't
+   link animation to scrolling, simply get the finished page. */
+@property --cut {
+  syntax: "<percentage>";
+  inherits: true;
+  initial-value: 50%;
+}
 @keyframes reveal-up {
   from {
     opacity: 0;
-    transform: translateY(32px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+    transform: translateY(40px);
   }
 }
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
+@keyframes hero-settle {
+  from {
+    transform: scale(1.1);
+  }
+}
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(28px);
+  }
+}
+@keyframes hero-unmask {
+  from {
+    clip-path: inset(0 -5% 100% -5%);
+    transform: translateY(0.35em);
+  }
+  to {
+    clip-path: inset(-10% -5% -20% -5%);
+  }
+}
+@keyframes hero-drift {
+  to {
+    translate: 0 16%;
+  }
+}
+@keyframes photo-drift {
+  from {
+    transform: translateY(-5%) scale(1.12);
+  }
+  to {
+    transform: translateY(5%) scale(1.12);
+  }
+}
+@keyframes float-drift {
+  from {
+    transform: translateY(36px);
+  }
+  to {
+    transform: translateY(-36px);
+  }
+}
+@keyframes unveil {
+  from {
+    clip-path: inset(100% 0 0 0 round 2rem);
+  }
+  to {
+    clip-path: inset(0 0 0 0 round 2rem);
+  }
+}
+@keyframes draw-line {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes photo-next {
+  from {
+    opacity: 0;
+    transform: translateX(calc(var(--dir, 0) * 48px)) scale(0.98);
+  }
+}
+
+/* the finished state of a drawn line – also what you see without scroll-linked animation */
+.draw-line {
+  transform-origin: left;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* page header: photo settles while the words come in one after another */
+  .hero-photo {
+    animation: hero-settle 2.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .hero-title {
+    animation: hero-unmask 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
+  }
+  .hero-rise {
+    animation: hero-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .fade-in {
+    animation: fade-in 0.3s ease-out both;
+  }
+  .photo-next {
+    animation: photo-next 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  .sketch-play {
+    transition: --cut 1.6s cubic-bezier(0.65, 0, 0.2, 1);
+  }
+
+  @supports (animation-timeline: view()) {
     .reveal {
       animation: reveal-up linear both;
       animation-timeline: view();
       /* fixed distance, so tall blocks (e.g. a grid on a phone) are fully shown soon after they appear */
       animation-range: entry 0% entry 160px;
     }
+    .hero-drift {
+      animation: hero-drift linear both;
+      animation-timeline: scroll();
+      animation-range: 0 100svh;
+    }
+    /* photo moves slower than its frame (the frame clips it) */
+    .photo-drift {
+      animation: photo-drift linear both;
+      animation-timeline: view();
+    }
+    .float-drift {
+      animation: float-drift linear both;
+      animation-timeline: view();
+    }
+    .unveil {
+      animation: unveil linear both;
+      animation-timeline: view();
+      animation-range: entry 5% entry 65%;
+    }
+    .draw-line {
+      animation: draw-line linear both;
+      animation-timeline: view();
+      animation-range: entry 100% cover 50%;
+    }
+    /* cards in a row follow each other, left to right */
+    @media (width >= 64rem) {
+      .stagger > :nth-child(3n + 2) {
+        animation-range: entry 60px entry 220px;
+      }
+      .stagger > :nth-child(3n) {
+        animation-range: entry 120px entry 280px;
+      }
+    }
+  }
+}
+
+/* moving between pages: a card's photo grows into the next page's header (React <ViewTransition>) */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-group(.morph) {
+  animation-duration: 0.55s;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+}
+::view-transition-old(.morph),
+::view-transition-new(.morph) {
+  height: 100%;
+  object-fit: cover;
+}
+::view-transition-group(.card-move) {
+  animation-duration: 0.45s;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+}
+::view-transition-group(site-header) {
+  animation: none;
+  z-index: 100;
+}
+::view-transition-old(site-header) {
+  display: none;
+}
+::view-transition-new(site-header) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
   }
 }

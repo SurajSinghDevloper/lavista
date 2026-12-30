@@ -24,7 +24,7 @@ export default function ServicesPage() {
         intro="Choose a space to see what we do there, what is included and how we plan it."
       />
       <section className="py-20 sm:py-28">
-        <Container className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <Container className="stagger grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {SERVICES.map((s) => (
             <ServiceCard key={s.slug} s={s} />
           ))}

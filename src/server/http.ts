@@ -114,12 +114,20 @@ export function assertId(id: string | undefined, name = "id"): string {
   throw badRequest(`Please select a valid ${humanizeKey(name).toLowerCase()}`);
 }
 
+/**
+ * The visitor's IP address (used for rate limits and the activity log).
+ * Production sits behind nginx, which ADDS the address it really saw to the end of X-Forwarded-For –
+ * everything before that was sent by the visitor and can be faked, so it must not be trusted
+ * (otherwise a new fake IP per request would dodge every per-IP limit).
+ * If another proxy is ever put in front (e.g. a CDN), set TRUSTED_PROXY_HOPS to the number of proxies.
+ */
 export function clientIp(req: NextRequest) {
-  return (
-    req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-    req.headers.get("x-real-ip") ||
-    "unknown"
-  );
+  const chain = (req.headers.get("x-forwarded-for") ?? "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (chain.length) return chain[Math.max(0, chain.length - env.trustedProxyHops)].slice(0, 64);
+  return req.headers.get("x-real-ip")?.trim().slice(0, 64) || "unknown";
 }
 
 /* ------------------------------ CORS & CSRF ------------------------------ */

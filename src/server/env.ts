@@ -18,6 +18,8 @@ export const env = {
   accessTtlMin: Number(process.env.ACCESS_TOKEN_TTL_MIN || 15),
   refreshTtlDays: Number(process.env.REFRESH_TOKEN_TTL_DAYS || 30),
   appUrl: process.env.APP_URL || "http://localhost:4044",
+  /** Proxies in front of the app that add to X-Forwarded-For (production: one nginx). */
+  trustedProxyHops: Math.max(1, Math.floor(Number(process.env.TRUSTED_PROXY_HOPS) || 1)),
   corsOrigins: (process.env.CORS_ORIGINS || "")
     .split(",")
     .map((s) => s.trim())

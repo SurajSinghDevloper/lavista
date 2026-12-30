@@ -7,7 +7,9 @@ import { ServiceCard } from "@/components/site/cards";
 import { SERVICES, enquiryHref, featureHref, serviceHref } from "@/components/site/content";
 import { fullAddress, projectsData, siteData } from "@/components/site/data";
 import { IMG } from "@/components/site/images";
+import { CountUp } from "@/components/site/motion";
 import { ProjectCard } from "@/components/site/projects";
+import { SketchReveal } from "@/components/site/sketch-reveal";
 import { Arrow, Container, CtaBand, Eyebrow, LinkButton, PageHero, Pillars, Process, SectionTitle } from "@/components/site/ui";
 
 export const metadata: Metadata = {
@@ -34,7 +36,7 @@ async function Stats() {
               {s.label}
             </Link>
           </dt>
-          <dd className={s.text ? "mt-2 font-display text-2xl font-semibold text-ink" : "mt-1 font-display text-5xl font-semibold text-brand-600"}>{s.n}</dd>
+          <dd className={s.text ? "mt-2 font-display text-2xl font-semibold text-ink" : "mt-1 font-display text-5xl font-semibold text-brand-600"}>{s.text ? s.n : <CountUp value={s.n} />}</dd>
         </div>
       ))}
     </dl>
@@ -74,7 +76,7 @@ async function Testimonials() {
     <section className="bg-brand-50/60 py-24 sm:py-28">
       <Container>
         <SectionTitle eyebrow="Kind words" title="What our clients say" center />
-        <div className="mt-14 grid gap-6 lg:grid-cols-3">
+        <div className="stagger mt-14 grid gap-6 lg:grid-cols-3">
           {quotes.map((q) => (
             <figure key={q.id} className="reveal relative flex flex-col rounded-3xl bg-white p-8 shadow-sm ring-1 ring-brand-100 transition-shadow hover:shadow-xl">
               <Quote className="size-8 text-brand-300" />
@@ -165,20 +167,28 @@ export default function HomePage() {
               <Stats />
             </Suspense>
           </div>
-          <div className="reveal relative mx-auto w-full max-w-lg lg:max-w-none">
-            <Link href="/about" aria-label="About LA-VISTA" className="group relative block aspect-[4/5] overflow-hidden rounded-[2rem] shadow-2xl shadow-stone-900/20 lg:ml-16">
-              <Image src={IMG.studio} alt="A styled console with plants and a round mirror" fill placeholder="blur" sizes="(min-width: 1024px) 40vw, 90vw" className="object-cover transition duration-[1400ms] ease-out group-hover:scale-105" />
+          <div className="relative mx-auto w-full max-w-lg lg:max-w-none">
+            <Link href="/about" aria-label="About LA-VISTA" className="unveil group relative block aspect-[4/5] overflow-hidden rounded-[2rem] shadow-2xl shadow-stone-900/20 lg:ml-16">
+              <Image src={IMG.studio} alt="A styled console with plants and a round mirror" fill placeholder="blur" sizes="(min-width: 1024px) 40vw, 90vw" className="photo-drift object-cover transition duration-[1400ms] ease-out group-hover:scale-105" />
             </Link>
-            <Link href={serviceHref("modular-kitchens")} aria-label="Modular kitchens" className="group absolute -bottom-8 -left-2 w-[46%] overflow-hidden rounded-2xl border-[6px] border-[#f7f5f2] shadow-xl sm:-left-6 lg:-left-0">
+            <Link href={serviceHref("modular-kitchens")} aria-label="Modular kitchens" className="float-drift group absolute -bottom-8 -left-2 w-[46%] overflow-hidden rounded-2xl border-[6px] border-[#f7f5f2] shadow-xl sm:-left-6 lg:-left-0">
               <div className="relative aspect-square">
                 <Image src={IMG.kitchen} alt="A modular kitchen with open shelves" fill placeholder="blur" sizes="(min-width: 1024px) 20vw, 45vw" className="object-cover transition duration-[1400ms] ease-out group-hover:scale-105" />
               </div>
             </Link>
-            <Link href={featureHref("3d-design")} className="absolute -right-2 top-10 rounded-2xl bg-white/95 px-5 py-4 shadow-xl backdrop-blur transition hover:-translate-y-1 sm:-right-6">
+            <Link href={featureHref("3d-design")} className="float-drift absolute -right-2 top-10 rounded-2xl bg-white/95 px-5 py-4 shadow-xl backdrop-blur transition hover:-translate-y-1 sm:-right-6">
               <p className="font-display text-3xl font-semibold text-brand-600">3D</p>
               <p className="text-xs font-medium text-stone-500">before we build</p>
             </Link>
           </div>
+        </Container>
+      </section>
+
+      {/* sketch → finished room */}
+      <section className="bg-brand-100/60 py-24 sm:py-32">
+        <Container>
+          <SectionTitle eyebrow="From sketch to finished" title="Watch a drawing become a room" intro="Every space we build starts as lines on paper. Drag the handle to see where those lines lead." />
+          <SketchReveal />
         </Container>
       </section>
 
@@ -191,13 +201,13 @@ export default function HomePage() {
               All services <Arrow />
             </LinkButton>
           </div>
-          <div className="mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="stagger mt-14 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {SERVICES.filter((s) => s.slug !== "turnkey-interiors").map((s) => (
               <ServiceCard key={s.slug} s={s} />
             ))}
           </div>
           <article className="reveal relative isolate mt-5 overflow-hidden rounded-3xl bg-ink">
-            <Image src={IMG.turnkey} alt="" fill placeholder="blur" sizes="100vw" className="-z-10 object-cover opacity-70" />
+            <Image src={IMG.turnkey} alt="" fill placeholder="blur" sizes="100vw" className="photo-drift -z-10 object-cover opacity-70" />
             <div className="absolute inset-0 -z-10 bg-gradient-to-r from-black/85 via-black/50 to-transparent" />
             <div className="max-w-xl px-7 py-16 sm:px-12 sm:py-24">
               <Eyebrow light>Complete homes</Eyebrow>

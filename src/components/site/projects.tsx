@@ -3,7 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- project photos are already resized WebP from /media */
 import Link from "next/link";
 import { ArrowUpRight, ChevronLeft, ChevronRight, Expand, Images, X } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { ViewTransition, addTransitionType, startTransition, useCallback, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import clsx from "clsx";
 import { PORTFOLIO_CATEGORIES, labelOf } from "@/lib/constants";
 
@@ -42,10 +42,18 @@ export function ProjectCard({ p, large, priority }: { p: CardProject; large?: bo
   );
 }
 
+const FILTER = { filter: "card-move", default: "none" };
+
 /** Projects page: category chips + grid (filtering happens in the browser – the list is small). */
 export function ProjectsGrid({ projects, initial = "" }: { projects: CardProject[]; initial?: string }) {
   const [cat, setCat] = useState(initial);
   const used = PORTFOLIO_CATEGORIES.filter((c) => projects.some((p) => p.category === c.value));
+  // as a transition, so the cards that stay glide to their new place
+  const choose = (value: string) =>
+    startTransition(() => {
+      addTransitionType("filter");
+      setCat(value);
+    });
   const shown = cat ? projects.filter((p) => p.category === cat) : projects;
   return (
     <div>
@@ -55,7 +63,8 @@ export function ProjectsGrid({ projects, initial = "" }: { projects: CardProject
             <button
               key={c.value}
               type="button"
-              onClick={() => setCat(c.value)}
+              aria-pressed={cat === c.value}
+              onClick={() => choose(c.value)}
               className={clsx(
                 "rounded-full border px-5 py-2.5 text-sm font-medium transition",
                 cat === c.value ? "border-ink bg-ink text-white" : "border-stone-300 bg-white text-stone-600 hover:border-ink hover:text-ink"
@@ -69,20 +78,49 @@ export function ProjectsGrid({ projects, initial = "" }: { projects: CardProject
       )}
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 lg:gap-8">
         {shown.map((p, i) => (
-          <div key={p.id} className={clsx(i % 3 === 1 && "lg:translate-y-12")}>
-            <ProjectCard p={p} priority={i < 3} />
-          </div>
+          <ViewTransition key={p.id} enter={FILTER} exit={FILTER} update={FILTER} default="none">
+            <div className={clsx(i % 3 === 1 && "lg:translate-y-12")}>
+              <ProjectCard p={p} priority={i < 3} />
+            </div>
+          </ViewTransition>
         ))}
       </div>
     </div>
   );
 }
 
-/** Project photos: a tidy grid; tap one to see it full screen (← → to move, Esc to close). */
+/** Project photos: a tidy grid; tap one to see it full screen (swipe or ← → to move, Esc to close). */
 export function Gallery({ images, title }: { images: string[]; title: string }) {
   const [at, setAt] = useState<number | null>(null);
+  const [dir, setDir] = useState(0); // which side the next photo comes in from
+  const swipe = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
   const close = useCallback(() => setAt(null), []);
-  const move = useCallback((d: number) => setAt((i) => (i === null ? i : (i + d + images.length) % images.length)), [images.length]);
+  const move = useCallback(
+    (d: number) => {
+      if (images.length < 2) return;
+      setDir(d);
+      setAt((i) => (i === null ? i : (i + d + images.length) % images.length));
+    },
+    [images.length]
+  );
+  const open = (i: number) => {
+    setDir(0);
+    setAt(i);
+  };
+  const onDown = (e: PointerEvent) => {
+    swiped.current = false;
+    swipe.current = e.isPrimary ? { x: e.clientX, y: e.clientY } : null; // a second finger means pinch-zoom
+  };
+  const onUp = (e: PointerEvent) => {
+    const from = swipe.current;
+    swipe.current = null;
+    if (!from) return;
+    const dx = e.clientX - from.x;
+    if (Math.abs(dx) < 45 || Math.abs(dx) < Math.abs(e.clientY - from.y) * 1.5) return;
+    swiped.current = true; // the click that follows a swipe must not close the viewer
+    move(dx < 0 ? 1 : -1);
+  };
 
   useEffect(() => {
     if (at === null) return;
@@ -104,7 +142,7 @@ export function Gallery({ images, title }: { images: string[]; title: string }) 
     <>
       <div className="columns-1 gap-4 sm:columns-2 lg:columns-3 [&>*]:mb-4">
         {images.map((id, i) => (
-          <button key={id} type="button" onClick={() => setAt(i)} className="group relative block w-full overflow-hidden rounded-xl bg-stone-200" aria-label={`Open photo ${i + 1} of ${images.length}`}>
+          <button key={id} type="button" onClick={() => open(i)} className="group relative block w-full overflow-hidden rounded-xl bg-stone-200" aria-label={`Open photo ${i + 1} of ${images.length}`}>
             <img src={media(id, "md")} alt={`${title} – photo ${i + 1}`} loading={i < 3 ? "eager" : "lazy"} decoding="async" className="w-full transition duration-700 group-hover:scale-[1.03]" />
             <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition group-hover:bg-black/25 group-hover:opacity-100">
               <Expand className="size-7 text-white" />
@@ -114,8 +152,17 @@ export function Gallery({ images, title }: { images: string[]; title: string }) 
       </div>
 
       {at !== null && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/95" role="dialog" aria-modal="true" aria-label={`${title} photos`} onClick={close}>
-          <img src={media(images[at])} alt={`${title} – photo ${at + 1}`} className="max-h-[88vh] max-w-[92vw] rounded-lg object-contain shadow-2xl" onClick={(e) => e.stopPropagation()} />
+        <div
+          className="fade-in fixed inset-0 z-[60] flex touch-pinch-zoom items-center justify-center overflow-hidden bg-black/95"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${title} photos`}
+          onPointerDown={onDown}
+          onPointerUp={onUp}
+          onPointerCancel={() => (swipe.current = null)}
+          onClick={() => !swiped.current && close()}
+        >
+          <img key={images[at]} draggable={false} style={{ "--dir": dir } as CSSProperties} src={media(images[at])} alt={`${title} – photo ${at + 1}`} className="photo-next max-h-[88vh] max-w-[92vw] rounded-lg object-contain shadow-2xl" onClick={(e) => e.stopPropagation()} />
           <p className="absolute left-1/2 top-5 -translate-x-1/2 rounded-full bg-white/10 px-4 py-1.5 text-sm text-white backdrop-blur">
             {at + 1} / {images.length}
           </p>

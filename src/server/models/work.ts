@@ -29,7 +29,8 @@ const TaskSchema = makeSchema({
   description: String,
   project: { type: ObjectId, ref: "Project", index: true },
   lead: { type: ObjectId, ref: "Lead" },
-  category: { type: String, default: "site", index: true },
+  // category, contractor and recurrence are no longer used for tasks (Dec 2026); kept so older tasks still load
+  category: { type: String, index: true },
   assignedTo: { type: ObjectId, ref: "User", index: true },
   contractor: { type: ObjectId, ref: "Contractor" },
   assignedBy: { type: ObjectId, ref: "User", index: true },
@@ -40,7 +41,7 @@ const TaskSchema = makeSchema({
   checklist: { type: [TaskChecklistSchema], default: [] },
   comments: { type: [TaskCommentSchema], default: [] },
   files: [{ type: ObjectId, ref: "File" }],
-  recurrence: { type: String, enum: values(RECURRENCE), default: "none" },
+  recurrence: { type: String, enum: values(RECURRENCE) },
   recurrenceParent: { type: ObjectId, ref: "Task" },
   startedAt: Date,
   completedAt: Date,

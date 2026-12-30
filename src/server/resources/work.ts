@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Types } from "mongoose";
 import { z } from "zod";
-import { ATTENDANCE_STATUS, RECURRENCE, TASK_STATUS, values } from "@/lib/constants";
+import { ATTENDANCE_STATUS, TASK_STATUS, values } from "@/lib/constants";
 import { can } from "@/lib/permissions";
-import { crud } from "../crud";
+import { buildListFilter, crud, scopeFor, type CrudConfig } from "../crud";
 import { api, assertId, badRequest, conflict, forbidden, notFound, parseBody, type Ctx } from "../http";
-import { Attendance, Project, Task, User, serialize } from "../models";
-import { assertProjectAccess, audit, contractorLoginIds, nextNumber, notify } from "../services/core";
+import { Attendance, Task, User, serialize } from "../models";
+import { assertProjectAccess, audit, nextNumber, notify } from "../services/core";
 import { istStartOfDay } from "../services/numbering";
 import { aliasId, zBool, zDate, zId, zLocation, zOptEnum, zOptOption, zRef, zRefs, zStr, zText } from "../validators";
 
@@ -16,21 +16,21 @@ export const localDate = (d = new Date()) => new Intl.DateTimeFormat("en-CA", { 
 /* ---------------------------------- Tasks -------------------------------- */
 const checklistItem = z.preprocess(aliasId, z.object({ _id: zId.optional(), text: zStr(300), done: zBool }));
 
+// Category, "contractor doing the work" and Repeat were removed from tasks (Dec 2026).
+// Old tasks keep those values in the database; nothing sets or uses them any more –
+// a contractor now has their own login, so a task is simply assigned to them.
 const taskBase = {
   title: zStr(300),
   description: zText(10000),
   project: zRef,
   lead: zRef,
-  category: zOptOption,
   assignedTo: zRef,
-  contractor: zRef,
   startDate: zDate,
   dueDate: zDate,
   priority: zOptOption,
   status: zOptEnum(values(TASK_STATUS)),
   checklist: z.array(checklistItem).max(100).optional(),
   files: zRefs,
-  recurrence: zOptEnum(values(RECURRENCE)),
 };
 const taskCreate = z.object(taskBase);
 const taskUpdate = z.object(taskBase).partial();
@@ -39,7 +39,7 @@ function taskScope({ user }: Ctx) {
   if (can(user.permissions, "tasks:all")) return {};
   const uid = new Types.ObjectId(user.id);
   const or: Record<string, unknown>[] = [{ assignedTo: uid }, { assignedBy: uid }];
-  // a contractor's login also sees the tasks given to that contractor
+  // a contractor's login also sees old tasks that named their firm as "contractor doing the work"
   if (user.contractor) or.push({ contractor: new Types.ObjectId(user.contractor) });
   return { $or: or };
 }
@@ -48,53 +48,48 @@ const taskPopulate = [
   { path: "assignedTo", select: "name role" },
   { path: "assignedBy", select: "name" },
   { path: "project", select: "name projectNo status" },
-  { path: "contractor", select: "name trade" },
   { path: "lead", select: "name leadNo" },
 ];
 
-function nextDue(d: Date | undefined, rec: string) {
-  const base = d ? new Date(d) : new Date();
-  base.setDate(base.getDate() + (rec === "weekly" ? 7 : 1));
-  return base;
-}
-
-async function spawnNextOccurrence(task: any, userId: string) {
-  if (!task.recurrence || task.recurrence === "none") return;
-  if (task.project) {
-    const p = await Project.findById(task.project).select("status stage").lean<any>();
-    if (!p || p.status !== "active" || p.stage === "closed") return; // stop when site closes
+/**
+ * ?due= filter, by India day: overdue | today | tomorrow | week (today + next 6 days) | later (after that) | none.
+ * Overdue only counts tasks that are still open.
+ */
+const OPEN = ["todo", "in_progress", "review", "blocked"];
+function dueFilter(due: string | null): Record<string, unknown>[] {
+  const day = (n: number) => istStartOfDay(new Date(), n);
+  switch (due) {
+    case "overdue":
+      return [{ dueDate: { $lt: day(0) } }, { status: { $in: OPEN } }];
+    case "today":
+      return [{ dueDate: { $gte: day(0), $lt: day(1) } }];
+    case "tomorrow":
+      return [{ dueDate: { $gte: day(1), $lt: day(2) } }];
+    case "week":
+      return [{ dueDate: { $gte: day(0), $lt: day(7) } }];
+    case "later":
+      return [{ dueDate: { $gte: day(7) } }];
+    case "none":
+      return [{ dueDate: null }];
+    default:
+      return [];
   }
-  const exists = await Task.exists({ recurrenceParent: task.recurrenceParent ?? task._id, status: { $nin: ["done", "cancelled"] } });
-  if (exists) return;
-  await Task.create({
-    taskNo: await nextNumber("TSK"),
-    title: task.title,
-    description: task.description,
-    project: task.project,
-    category: task.category,
-    assignedTo: task.assignedTo,
-    contractor: task.contractor,
-    assignedBy: task.assignedBy ?? userId,
-    priority: task.priority,
-    dueDate: nextDue(task.dueDate, task.recurrence),
-    startDate: nextDue(task.startDate ?? task.dueDate, task.recurrence),
-    checklist: (task.checklist ?? []).map((c: any) => ({ text: c.text })),
-    recurrence: task.recurrence,
-    recurrenceParent: task.recurrenceParent ?? task._id,
-  });
 }
 
-export const tasks = crud({
+const taskConfig: CrudConfig = {
   model: Task,
   resource: "tasks",
   entity: "Task",
   createSchema: taskCreate,
   updateSchema: taskUpdate,
   search: ["title", "description", "taskNo"],
-  filters: { project: "id", assignedTo: "id", assignedBy: "id", status: "list", priority: "list", category: "list", contractor: "id", lead: "id" },
+  filters: { project: "id", assignedTo: "id", assignedBy: "id", status: "list", priority: "list", lead: "id" },
   dateField: "dueDate",
+  listFilter: (sp) => dueFilter(sp.get("due")),
   sortable: ["dueDate", "createdAt", "priority", "status", "updatedAt"],
+  // by date, earliest first; tasks without a due date come last
   defaultSort: "dueDate",
+  nullsLast: ["dueDate"],
   populate: [...taskPopulate, { path: "comments.by", select: "name" }, { path: "files", select: "originalName mimeType size storageKey" }, { path: "checklist.doneBy", select: "name" }],
   listPopulate: taskPopulate,
   listSelect: "-comments",
@@ -109,7 +104,7 @@ export const tasks = crud({
     return data;
   },
   afterCreate: async (doc, ctx) => {
-    await notify([doc.assignedTo, ...(await contractorLoginIds(doc.contractor))], { title: "New task assigned", message: doc.title, link: `/tasks?open=${doc._id}`, type: "task" }, ctx.user.id);
+    await notify([doc.assignedTo], { title: "New task assigned", message: doc.title, link: `/tasks?open=${doc._id}`, type: "task" }, ctx.user.id);
   },
   beforeUpdate: (data, existing, ctx) => {
     const manager = can(ctx.user.permissions, "tasks:all") || String(existing.assignedBy) === ctx.user.id;
@@ -135,7 +130,6 @@ export const tasks = crud({
   },
   afterUpdate: async (doc, before, ctx) => {
     if (doc.status === "done" && before.status !== "done") {
-      await spawnNextOccurrence(doc, ctx.user.id);
       await notify([doc.assignedBy], { title: "Task completed", message: `${doc.title} – by ${ctx.user.name}`, link: `/tasks?open=${doc._id}`, type: "task" }, ctx.user.id);
     }
     if (doc.status === "blocked" && before.status !== "blocked") {
@@ -148,6 +142,26 @@ export const tasks = crud({
   beforeDelete: (doc, ctx) => {
     if (!can(ctx.user.permissions, "tasks:all") && String(doc.assignedBy) !== ctx.user.id) throw forbidden("Only the creator can delete this task");
   },
+};
+export const tasks = crud(taskConfig);
+
+/**
+ * How many tasks fall on each due day – for the filter chips on the Tasks screen.
+ * Uses the same filters as the list (who / site / status / priority / search), but not the date ones.
+ */
+export const taskSummary = api({ perm: "tasks:read" }, async (ctx) => {
+  const sp = new URLSearchParams(ctx.req.nextUrl.searchParams);
+  for (const k of ["due", "from", "to"]) sp.delete(k);
+  const scope = await scopeFor(taskConfig, ctx);
+  const and = [...buildListFilter(taskConfig, ctx, sp), ...(Object.keys(scope).length ? [scope] : [])];
+  const match = and.length ? { $and: and } : {};
+  const buckets = ["overdue", "today", "tomorrow", "week", "later", "none"] as const;
+  const [row] = await Task.aggregate([
+    { $match: match },
+    { $facet: { all: [{ $count: "n" }], ...Object.fromEntries(buckets.map((b) => [b, [{ $match: { $and: dueFilter(b) } }, { $count: "n" }]])) } },
+  ]);
+  const n = (k: string) => (row?.[k]?.[0]?.n as number) ?? 0;
+  return { all: n("all"), ...Object.fromEntries(buckets.map((b) => [b, n(b)])) };
 });
 
 export const addTaskComment = api({ perm: "tasks:read" }, async ({ req, params, user }) => {

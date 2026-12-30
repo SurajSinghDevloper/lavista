@@ -2,6 +2,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
+import { ViewTransition } from "react";
 import { serviceHref, type Service } from "./content";
 import { projectsData } from "./data";
 import { ProjectCard } from "./projects";
@@ -9,10 +10,13 @@ import { Arrow, Container, LinkButton, SectionTitle } from "./ui";
 
 export function ServiceCard({ s }: { s: Service }) {
   return (
-    <Link href={serviceHref(s.slug)} className="reveal group relative block aspect-[4/5] overflow-hidden rounded-3xl bg-stone-200 sm:aspect-[5/6]">
-      <Image src={s.img} alt="" fill placeholder="blur" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover transition duration-[1400ms] ease-out group-hover:scale-110" />
+    // prefetch: the page must be ready on click for its photo to grow out of this card
+    <Link href={serviceHref(s.slug)} prefetch className="reveal group relative block aspect-[4/5] overflow-hidden rounded-3xl bg-stone-200 sm:aspect-[5/6]">
+      <ViewTransition name={`service-${s.slug}`} share="morph" default="none">
+        <Image src={s.img} alt="" fill placeholder="blur" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover transition duration-[1400ms] ease-out group-hover:scale-110" />
+      </ViewTransition>
       <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
-      <span className="absolute right-5 top-5 flex size-11 items-center justify-center rounded-full bg-white/90 text-ink shadow-lg transition duration-300 group-hover:bg-brand-500 group-hover:text-white">
+      <span className="absolute right-5 top-5 flex size-11 items-center justify-center rounded-full bg-white/90 text-ink shadow-lg transition duration-300 group-hover:rotate-45 group-hover:bg-brand-500 group-hover:text-white">
         <ArrowUpRight className="size-5" />
       </span>
       <div className="absolute inset-x-0 bottom-0 p-7">

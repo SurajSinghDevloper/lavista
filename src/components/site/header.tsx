@@ -70,6 +70,7 @@ export function SiteHeader() {
 
   return (
     <header
+      style={{ viewTransitionName: "site-header" }} // stays put while the page below changes
       className={clsx(
         "fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300",
         solid ? "border-stone-900/5 bg-white/90 shadow-sm shadow-stone-900/5 backdrop-blur-md" : open ? "border-transparent" : "border-white/10 bg-gradient-to-b from-black/40 to-black/10"
