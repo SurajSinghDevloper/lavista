@@ -13,6 +13,7 @@ import {
   ClipboardList,
   FileSpreadsheet,
   FileText,
+  Globe,
   Hammer,
   HardHat,
   LayoutDashboard,
@@ -96,6 +97,10 @@ const NAV: { group: string; items: NavItem[] }[] = [
       { href: "/accounts/expenses", label: "Expenses", icon: Wallet, perm: "expenses:read" },
       { href: "/reports", label: "Reports", icon: BarChart3, perm: "reports:read" },
     ],
+  },
+  {
+    group: "Website",
+    items: [{ href: "/website", label: "Website", icon: Globe, perm: "website:read" }],
   },
   {
     group: "Team",

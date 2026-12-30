@@ -158,6 +158,11 @@ function requestHosts(req: NextRequest) {
 // Technical details (blocked address, hosts) go to the server log; users get a plain instruction.
 const CSRF_MESSAGE = "This action was blocked for security reasons. Please reload the page from the app's usual address and try again.";
 
+/** For public forms (no login): only accept posts made from our own pages. */
+export function assertSameOrigin(req: NextRequest) {
+  checkCsrf(req, true);
+}
+
 function checkCsrf(req: NextRequest, viaCookie: boolean) {
   if (!viaCookie) return; // Bearer tokens (mobile) are not subject to CSRF
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return;

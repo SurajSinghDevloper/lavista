@@ -357,6 +357,16 @@ export const TASK_PRIORITY = opts([
   { value: "urgent", label: "Urgent", color: "red" },
 ] as const);
 
+/** Kinds of finished projects shown on the public website (Projects page). */
+export const PORTFOLIO_CATEGORIES = opts([
+  { value: "apartment", label: "Apartments" },
+  { value: "villa", label: "Villas & Bungalows" },
+  { value: "kitchen", label: "Modular Kitchens" },
+  { value: "office", label: "Offices" },
+  { value: "commercial", label: "Shops & Commercial" },
+  { value: "other", label: "Other" },
+] as const);
+
 export const TASK_CATEGORIES = opts([
   { value: "site", label: "Site Work" },
   { value: "design", label: "Design" },
@@ -453,6 +463,7 @@ export const FILE_CATEGORIES = opts([
   { value: "document", label: "Document" },
   { value: "invoice", label: "Bill / Invoice" },
   { value: "progress", label: "Progress Photo" },
+  { value: "portfolio", label: "Website Photo" },
   { value: "other", label: "Other" },
 ] as const);
 

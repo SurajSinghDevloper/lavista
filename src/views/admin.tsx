@@ -362,6 +362,7 @@ const RESOURCE_GROUPS: { group: string; items: { res: Resource; label: string; a
       { res: "attendance", label: "Attendance", acts: ["read", "write", "delete", "all"] },
       { res: "files", label: "Files & photos", acts: ["read", "write", "delete", "all"] },
       { res: "settings", label: "Settings", acts: ["read", "write"] },
+      { res: "website", label: "Website (projects & contact details)", acts: ["read", "write", "delete"] },
       { res: "audit", label: "Activity log", acts: ["read"] },
     ],
   },

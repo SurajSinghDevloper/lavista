@@ -6,6 +6,8 @@ const FileSchema = makeSchema({
   originalName: { type: String, required: true },
   storageKey: { type: String, required: true, unique: true }, // relative path inside storage driver
   thumbKey: String, // small WebP preview for images
+  mdKey: String, // medium WebP (max 1000px) for the public website's project cards
+  webKey: String, // large WebP (max 1800px) for the public website
   mimeType: { type: String, required: true },
   size: { type: Number, required: true },
   category: { type: String, default: "other", index: true },

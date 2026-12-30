@@ -38,6 +38,8 @@ export const RESOURCES = [
   "settings",
   "files",
   "audit",
+  // the public website: projects shown on it, its contact details and links
+  "website",
 ] as const;
 export type Resource = (typeof RESOURCES)[number];
 export type Action = "read" | "write" | "delete" | "approve" | "all";
@@ -83,6 +85,7 @@ export const ROLE_PERMISSIONS: Record<Role, Permission[]> = {
     ...rwd("files"),
     "files:all",
     "settings:read",
+    ...rwd("website"),
   ],
   designer: [
     "dashboard:read",

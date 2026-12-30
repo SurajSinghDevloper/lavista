@@ -91,3 +91,26 @@ body {
     max-width: none !important;
   }
 }
+
+/* ------------------------------ public website ----------------------------- */
+/* Sections gently rise into view as you scroll (pure CSS; browsers without support simply show them). */
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(32px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal {
+      animation: reveal-up linear both;
+      animation-timeline: view();
+      /* fixed distance, so tall blocks (e.g. a grid on a phone) are fully shown soon after they appear */
+      animation-range: entry 0% entry 160px;
+    }
+  }
+}

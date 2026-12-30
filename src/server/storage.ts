@@ -120,20 +120,24 @@ function loadSharp() {
   return sharpLoader;
 }
 
-export async function createThumbnail(data: Uint8Array): Promise<string | null> {
+export async function createThumbnail(data: Uint8Array, size = 480, quality = 72, prefix = "thumbs/"): Promise<string | null> {
   const sharp = await loadSharp();
   if (!sharp) return null;
   try {
     const out = await sharp(data, { failOn: "none", limitInputPixels: 120_000_000 })
       .rotate()
-      .resize(480, 480, { fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 72 })
+      .resize(size, size, { fit: "inside", withoutEnlargement: true })
+      .webp({ quality })
       .toBuffer();
-    return await saveFile(new Uint8Array(out), "webp", "thumbs/");
+    return await saveFile(new Uint8Array(out), "webp", prefix);
   } catch {
     return null;
   }
 }
+
+/** Large WebP for the public website – sharp enough for a full-screen photo, a fraction of a phone photo's size. */
+export const createWebImage = (data: Uint8Array, size: "md" | "full" = "full") =>
+  size === "md" ? createThumbnail(data, 1000, 76, "web/") : createThumbnail(data, 1800, 80, "web/");
 
 export async function removeFile(key: string) {
   try {

@@ -10,6 +10,13 @@ import { Setting, User } from "../models";
 export type RoleDef = { value: string; label: string; color?: string; permissions: string[]; builtIn?: boolean };
 
 const KEY = "roles";
+/** Which areas (resources) existed when the roles were last saved. */
+const KNOWN_KEY = "roles_resources";
+/**
+ * Areas added after roles became editable. Roles saved before an area existed get that area's
+ * default permissions (e.g. Manager → Website); once the admin saves roles again, their choice stands.
+ */
+const LATER_RESOURCES = ["website"];
 const BUILT_IN = new Set<string>(ROLES.map((r) => r.value));
 /** Roles the software itself relies on (contractor logins are created with "contractor") – they always exist. */
 export const REQUIRED_ROLES = ["contractor"];
@@ -50,13 +57,24 @@ function normalize(saved?: RoleDef[] | null): RoleDef[] {
   return [{ value: "admin", label: adminLabel, color: "purple", permissions: ["*"], builtIn: true }, ...others];
 }
 
+/** Give saved built-in roles the default permissions for areas that did not exist when they were saved. */
+function withNewAreas(saved: RoleDef[], known: string[] | undefined): RoleDef[] {
+  const knew = new Set<string>(known ?? RESOURCES.filter((r) => !LATER_RESOURCES.includes(r)));
+  const added = new Set<string>(RESOURCES.filter((r) => !knew.has(r)));
+  if (!added.size) return saved;
+  return saved.map((r) => {
+    const extra = (DEFAULT_ROLE_DEFS.find((d) => d.value === r.value)?.permissions ?? []).filter((p) => added.has(p.split(":")[0]));
+    return extra.length ? { ...r, permissions: [...(r.permissions ?? []), ...extra] } : r;
+  });
+}
+
 let cache: { at: number; roles: RoleDef[] } | null = null;
 const TTL_MS = 15_000;
 
 export async function getRoles(): Promise<RoleDef[]> {
   if (cache && Date.now() - cache.at < TTL_MS) return cache.roles;
-  const doc = await Setting.findById(KEY).lean<{ value?: RoleDef[] }>();
-  const roles = normalize(doc?.value);
+  const [doc, known] = await Promise.all([Setting.findById(KEY).lean<{ value?: RoleDef[] }>(), Setting.findById(KNOWN_KEY).lean<{ value?: string[] }>()]);
+  const roles = normalize(doc?.value?.length ? withNewAreas(doc.value, known?.value) : doc?.value);
   cache = { at: Date.now(), roles };
   return roles;
 }
@@ -88,6 +106,7 @@ export async function saveRoles(roles: RoleDef[], userId: string) {
     }
   }
   await Setting.updateOne({ _id: KEY }, { $set: { value: next, updatedBy: userId } }, { upsert: true });
+  await Setting.updateOne({ _id: KNOWN_KEY }, { $set: { value: [...RESOURCES], updatedBy: userId } }, { upsert: true });
   cache = null;
   return getRoles();
 }
